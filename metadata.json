@@ -1,0 +1,6 @@
+{
+  "name": "EVOLUTION — Disciplina é evolução.",
+  "description": "Aplicativo minimalista e gamificado de checklist diário para evolução pessoal e treinamento físico com XP, níveis, efeitos sonoros e salvamento local.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

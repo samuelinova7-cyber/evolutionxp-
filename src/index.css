@@ -1,0 +1,179 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-evo-bg: #050706;
+  --color-evo-splash: #050505;
+  --color-evo-neon: #39FF14;
+  --color-evo-green: #12B76A;
+  --color-evo-card: #101612;
+  --color-evo-surface: #151D17;
+  --color-evo-border: #26332A;
+  --color-evo-text: #F4F7F4;
+  --color-evo-muted: #9AA69D;
+  --color-evo-red: #FF2929;
+
+  --font-display: "Archivo", system-ui, sans-serif;
+  --font-sans: "Manrope", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    background-color: #050706;
+    color: #F4F7F4;
+    font-family: "Manrope", system-ui, sans-serif;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #050706;
+    color: #F4F7F4;
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+}
+
+.font-display {
+  font-family: "Archivo", system-ui, sans-serif;
+}
+
+.font-mono-num {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.evo-neon-glow {
+  box-shadow:
+    0 0 18px rgba(57, 255, 20, 0.22),
+    0 0 4px rgba(57, 255, 20, 0.35);
+}
+
+.evo-neon-bar-glow {
+  box-shadow:
+    0 0 12px rgba(57, 255, 20, 0.45),
+    0 0 2px rgba(57, 255, 20, 0.8);
+}
+
+.evo-red-bar-glow {
+  box-shadow:
+    0 0 18px rgba(255, 41, 41, 0.72),
+    0 0 40px rgba(255, 41, 41, 0.32),
+    0 0 4px rgba(255, 110, 110, 0.9);
+}
+
+.evo-subtle-grid {
+  background-image:
+    linear-gradient(to right, rgba(38, 51, 42, 0.18) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(38, 51, 42, 0.18) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+@keyframes evo-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes evo-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes evo-rep-pop {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes evo-float-xp {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.92);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-30px) scale(0.96);
+  }
+}
+
+@keyframes evo-shimmer {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes evo-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 16px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.animate-evo-fade-up {
+  animation: evo-fade-up 550ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-evo-scale-in {
+  animation: evo-scale-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-evo-rep-pop {
+  animation: evo-rep-pop 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-evo-float-xp {
+  animation: evo-float-xp 750ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-evo-shimmer {
+  animation: evo-shimmer 2.2s ease-in-out infinite;
+}
+
+.animate-evo-toast-in {
+  animation: evo-toast-in 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-evo-fade-up,
+  .animate-evo-scale-in,
+  .animate-evo-rep-pop,
+  .animate-evo-float-xp,
+  .animate-evo-shimmer,
+  .animate-evo-toast-in {
+    animation: none !important;
+  }
+}
