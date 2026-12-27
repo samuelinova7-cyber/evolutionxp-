@@ -1,57 +1,92 @@
 import {
   ArrowUpRight,
-  Award,
-  Check,
+  Brain,
+  Droplets,
+  Dumbbell,
+  LayoutGrid,
   RotateCcw,
   Trophy,
+  TrendingUp,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ExerciseCard } from './components/ExerciseCard';
+import { HydrationSection } from './components/HydrationSection';
+import { MindsetSection } from './components/MindsetSection';
 import { MissionCompleteModal } from './components/MissionCompleteModal';
+import { MoneySection } from './components/MoneySection';
+import { OverviewSection } from './components/OverviewSection';
 import { ProgressRing } from './components/ProgressRing';
 import { ResetConfirmModal } from './components/ResetConfirmModal';
 import { SplashScreen } from './components/SplashScreen';
 import {
   playLevelUpSound,
+  playMeditationCompleteSound,
   playMissionCompleteSound,
   playRepSound,
+  playWaterSound,
   playXpSound,
   unlockAudio,
 } from './lib/audio';
 import {
+  type AppTab,
+  type ClosingEntry,
   computeTotalXp,
+  computeXpBreakdown,
+  createEmptyHydrationDay,
+  createEmptyMindsetDay,
+  createEmptyMoneyMonth,
   DEFAULT_STATE,
   EXERCISE_GOAL,
   type EvolutionState,
+  type ExchangeRates,
   type ExerciseId,
   formatNumber,
   getLevelForXp,
-  LEVELS,
+  getMonthFinancials,
+  getTodayKey,
   type LevelInfo,
   loadEvolutionState,
+  type MeditationSessionId,
+  MINDSET_SESSION_MIN_SECONDS,
   MISSION_COMPLETION_BONUS_XP,
-  ROADMAP_PHASES,
+  MONEY_APPROACHES_GOAL,
+  MONEY_CLOSINGS_GOAL,
+  MONEY_MONTHLY_GOAL_BRL,
+  MONEY_PRESENTATIONS_GOAL,
+  type PaymentStatus,
   saveEvolutionState,
   TOTAL_MISSION_GOAL,
 } from './lib/evolution';
 
+const NAV_ITEMS: { id: AppTab; label: string; shortLabel: string }[] = [
+  { id: 'overview', label: 'Visão geral', shortLabel: 'Geral' },
+  { id: 'physical', label: 'Physical', shortLabel: 'Physical' },
+  { id: 'mindset', label: 'Mindset', shortLabel: 'Mindset' },
+  { id: 'hydration', label: 'Hydration', shortLabel: 'Hydration' },
+  { id: 'money', label: 'Money', shortLabel: 'Money' },
+];
+
 export default function App() {
   const [state, setState] = useState<EvolutionState>(() => loadEvolutionState());
+  const [activeTab, setActiveTab] = useState<AppTab>('overview');
   const [showSplash, setShowSplash] = useState(true);
   const [missionModalOpen, setMissionModalOpen] = useState(false);
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [leveledUpInfo, setLeveledUpInfo] = useState<LevelInfo | null>(null);
-  const [levelUpToast, setLevelUpToast] = useState<LevelInfo | null>(null);
+  const [toast, setToast] = useState<{ title: string; subtitle: string; isLevel?: boolean } | null>(
+    null
+  );
   const toastTimerRef = useRef<number | undefined>(undefined);
 
-  // Persist to localStorage whenever state changes
+  const stateRef = useRef<EvolutionState>(state);
+  stateRef.current = state;
+
   useEffect(() => {
     saveEvolutionState(state);
   }, [state]);
 
-  // Global first-gesture audio unlock (especially helpful for mobile Safari/Chrome)
   useEffect(() => {
     const unlock = () => {
       unlockAudio();
@@ -72,30 +107,79 @@ export default function App() {
     };
   }, []);
 
-  const totalReps = state.pushups + state.pullups;
-  const totalPercent = Math.min(100, Math.round((totalReps / TOTAL_MISSION_GOAL) * 100));
-  const isMissionComplete = totalReps >= TOTAL_MISSION_GOAL;
-  const totalXp = computeTotalXp(state);
-  const levelProgress = getLevelForXp(totalXp);
-
-  const showLevelToast = useCallback((lvl: LevelInfo) => {
-    setLevelUpToast(lvl);
+  const showToast = useCallback((title: string, subtitle: string, isLevel = false) => {
+    setToast({ title, subtitle, isLevel });
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => {
-      setLevelUpToast(null);
-    }, 4200);
+      setToast(null);
+    }, 4000);
   }, []);
 
-  const stateRef = useRef<EvolutionState>(state);
-  stateRef.current = state;
+  const applyStateUpdate = useCallback(
+    (
+      updater: (prev: EvolutionState) => EvolutionState,
+      options?: {
+        playSound?: (soundEnabled: boolean, leveledUp: boolean) => void;
+        toastOnBonus?: { title: string; subtitle: string };
+        suppressLevelToast?: boolean;
+      }
+    ) => {
+      const prev = stateRef.current;
+      const prevXp = computeTotalXp(prev);
+      const prevLevel = getLevelForXp(prevXp).current;
 
+      const nextState = updater(prev);
+      if (nextState === prev) return;
+
+      const nextXp = computeTotalXp(nextState);
+      const nextLevel = getLevelForXp(nextXp).current;
+      const leveledUp = nextLevel.level > prevLevel.level;
+
+      stateRef.current = nextState;
+      setState(nextState);
+
+      if (options?.playSound) {
+        options.playSound(prev.soundEnabled, leveledUp);
+      }
+
+      if (leveledUp && !options?.suppressLevelToast) {
+        playLevelUpSound(prev.soundEnabled);
+        showToast(
+          'Evolução de nível',
+          `Nível ${nextLevel.code} · ${nextLevel.title}`,
+          true
+        );
+      } else if (options?.toastOnBonus) {
+        showToast(options.toastOnBonus.title, options.toastOnBonus.subtitle, false);
+      }
+    },
+    [showToast]
+  );
+
+  // Switch tab & scroll smoothly to top
+  const handleNavigate = useCallback((tab: AppTab) => {
+    setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  // ---------- SOUND ----------
+  const handleToggleSound = useCallback(() => {
+    unlockAudio();
+    const prev = stateRef.current;
+    const nextEnabled = !prev.soundEnabled;
+    if (nextEnabled) playRepSound(true);
+    const nextState: EvolutionState = { ...prev, soundEnabled: nextEnabled };
+    stateRef.current = nextState;
+    setState(nextState);
+  }, []);
+
+  // ---------- PILLAR 01: PHYSICAL ----------
   const handleAddReps = useCallback(
     (exercise: ExerciseId, amount: number) => {
       unlockAudio();
       const prev = stateRef.current;
       const currentCount = prev[exercise];
       if (currentCount >= EXERCISE_GOAL) return;
-
       const actualAdded = Math.min(amount, EXERCISE_GOAL - currentCount);
       if (actualAdded <= 0) return;
 
@@ -105,9 +189,11 @@ export default function App() {
       const nextPushups = exercise === 'pushups' ? prev.pushups + actualAdded : prev.pushups;
       const nextPullups = exercise === 'pullups' ? prev.pullups + actualAdded : prev.pullups;
       const nextTotalReps = nextPushups + nextPullups;
-
       const justCompletedMission =
         nextTotalReps >= TOTAL_MISSION_GOAL && !prev.bonusClaimedForCurrentMission;
+
+      const todayKey = getTodayKey();
+      const prevDay = prev.physicalHistory[todayKey] ?? { reps: 0, completedMission: false };
 
       const nextState: EvolutionState = {
         ...prev,
@@ -128,6 +214,13 @@ export default function App() {
             timestamp: Date.now(),
           },
         ],
+        physicalHistory: {
+          ...prev.physicalHistory,
+          [todayKey]: {
+            reps: prevDay.reps + actualAdded,
+            completedMission: prevDay.completedMission || justCompletedMission,
+          },
+        },
       };
 
       const nextXp = computeTotalXp(nextState);
@@ -146,14 +239,14 @@ export default function App() {
         }
       } else if (leveledUp) {
         playLevelUpSound(prev.soundEnabled);
-        showLevelToast(nextLevel);
+        showToast('Evolução de nível', `Nível ${nextLevel.code} · ${nextLevel.title}`, true);
       } else if (actualAdded >= 5) {
         playXpSound(prev.soundEnabled);
       } else {
         playRepSound(prev.soundEnabled);
       }
     },
-    [showLevelToast]
+    [showToast]
   );
 
   const handleRemoveRep = useCallback((exercise: ExerciseId) => {
@@ -166,6 +259,9 @@ export default function App() {
     const droppedBelowGoal =
       prev.bonusClaimedForCurrentMission && nextPushups + nextPullups < TOTAL_MISSION_GOAL;
 
+    const todayKey = getTodayKey();
+    const prevDay = prev.physicalHistory[todayKey];
+
     const nextState: EvolutionState = {
       ...prev,
       pushups: nextPushups,
@@ -177,60 +273,555 @@ export default function App() {
         ? Math.max(0, prev.completedMissions - 1)
         : prev.completedMissions,
       totalLifetimeReps: Math.max(0, prev.totalLifetimeReps - 1),
+      physicalHistory: prevDay
+        ? {
+            ...prev.physicalHistory,
+            [todayKey]: {
+              ...prevDay,
+              reps: Math.max(0, prevDay.reps - 1),
+            },
+          }
+        : prev.physicalHistory,
     };
 
-    stateRef.current = nextState;
-    setState(nextState);
-  }, []);
-
-  const handleToggleSound = useCallback(() => {
-    unlockAudio();
-    const prev = stateRef.current;
-    const nextEnabled = !prev.soundEnabled;
-    if (nextEnabled) {
-      playRepSound(true);
-    }
-    const nextState: EvolutionState = {
-      ...prev,
-      soundEnabled: nextEnabled,
-    };
     stateRef.current = nextState;
     setState(nextState);
   }, []);
 
   const handleRestartMission = useCallback(() => {
     unlockAudio();
-    setState((prev) => {
-      const sessionXp =
-        prev.pushups +
-        prev.pullups +
-        (prev.bonusClaimedForCurrentMission ? MISSION_COMPLETION_BONUS_XP : 0);
+    const prev = stateRef.current;
+    const sessionXp =
+      prev.pushups +
+      prev.pullups +
+      (prev.bonusClaimedForCurrentMission ? MISSION_COMPLETION_BONUS_XP : 0);
 
-      return {
-        ...prev,
-        pushups: 0,
-        pullups: 0,
-        bankedXp: prev.bankedXp + sessionXp,
-        bonusClaimedForCurrentMission: false,
-        sessionSets: [],
-      };
-    });
+    const nextState: EvolutionState = {
+      ...prev,
+      pushups: 0,
+      pullups: 0,
+      bankedXp: prev.bankedXp + sessionXp,
+      bonusClaimedForCurrentMission: false,
+      sessionSets: [],
+    };
+    stateRef.current = nextState;
+    setState(nextState);
     setMissionModalOpen(false);
     setLeveledUpInfo(null);
   }, []);
 
   const handleFullReset = useCallback(() => {
     unlockAudio();
-    setState((prev) => ({
+    const prev = stateRef.current;
+    const nextState: EvolutionState = {
       ...DEFAULT_STATE,
       soundEnabled: prev.soundEnabled,
-    }));
+    };
+    stateRef.current = nextState;
+    setState(nextState);
     setMissionModalOpen(false);
     setLeveledUpInfo(null);
   }, []);
 
+  // ---------- PILLAR 02: MINDSET ----------
+  const handleUpdateSessionElapsed = useCallback(
+    (dateKey: string, sessionId: MeditationSessionId, elapsedSeconds: number) => {
+      setState((prev) => {
+        const day = prev.mindsetHistory[dateKey] ?? createEmptyMindsetDay(dateKey);
+        const session = day.sessions[sessionId];
+        if (session.elapsedSeconds === elapsedSeconds) return prev;
+        const nextState: EvolutionState = {
+          ...prev,
+          mindsetHistory: {
+            ...prev.mindsetHistory,
+            [dateKey]: {
+              ...day,
+              sessions: {
+                ...day.sessions,
+                [sessionId]: {
+                  ...session,
+                  elapsedSeconds: Math.max(session.elapsedSeconds, elapsedSeconds),
+                },
+              },
+            },
+          },
+        };
+        stateRef.current = nextState;
+        return nextState;
+      });
+    },
+    []
+  );
+
+  const handleCompleteSession = useCallback(
+    (dateKey: string, sessionId: MeditationSessionId, elapsedSeconds: number) => {
+      unlockAudio();
+      if (elapsedSeconds < MINDSET_SESSION_MIN_SECONDS) return;
+
+      const prev = stateRef.current;
+      const day = prev.mindsetHistory[dateKey] ?? createEmptyMindsetDay(dateKey);
+      if (day.sessions[sessionId].completed) return;
+
+      const nextSessions = {
+        ...day.sessions,
+        [sessionId]: {
+          elapsedSeconds: Math.max(elapsedSeconds, MINDSET_SESSION_MIN_SECONDS),
+          completed: true,
+          completedAt: Date.now(),
+        },
+      };
+      const allThreeDone = (['morning', 'daily', 'night'] as MeditationSessionId[]).every(
+        (id) => nextSessions[id].completed
+      );
+
+      applyStateUpdate(
+        (current) => ({
+          ...current,
+          mindsetHistory: {
+            ...current.mindsetHistory,
+            [dateKey]: {
+              ...day,
+              sessions: nextSessions,
+              bonusAwarded: day.bonusAwarded || allThreeDone,
+            },
+          },
+        }),
+        {
+          playSound: (enabled) => {
+            if (allThreeDone) {
+              playMissionCompleteSound(enabled);
+            } else {
+              playMeditationCompleteSound(enabled);
+            }
+          },
+          toastOnBonus: allThreeDone
+            ? { title: 'MINDSET completo!', subtitle: '+30 XP sessão · +30 XP bônus diário' }
+            : { title: 'Sessão concluída', subtitle: '+30 XP adicionados ao seu nível geral' },
+        }
+      );
+    },
+    [applyStateUpdate]
+  );
+
+  const handleResetSessionTimer = useCallback((dateKey: string, sessionId: MeditationSessionId) => {
+    setState((prev) => {
+      const day = prev.mindsetHistory[dateKey] ?? createEmptyMindsetDay(dateKey);
+      if (day.sessions[sessionId].completed) return prev;
+      const nextState: EvolutionState = {
+        ...prev,
+        mindsetHistory: {
+          ...prev.mindsetHistory,
+          [dateKey]: {
+            ...day,
+            sessions: {
+              ...day.sessions,
+              [sessionId]: { elapsedSeconds: 0, completed: false },
+            },
+          },
+        },
+      };
+      stateRef.current = nextState;
+      return nextState;
+    });
+  }, []);
+
+  // ---------- PILLAR 03: HYDRATION ----------
+  const handleAddWater = useCallback(
+    (dateKey: string, ml: number) => {
+      unlockAudio();
+      if (!Number.isFinite(ml) || ml <= 0) return;
+      const prev = stateRef.current;
+      const day =
+        prev.hydrationHistory[dateKey] ??
+        createEmptyHydrationDay(dateKey, prev.hydrationBottleMl, prev.hydrationBottleCount);
+
+      const nextVolume = day.volumeMl + Math.round(ml);
+      const bottlesNow = Math.min(day.bottleCount, Math.floor(nextVolume / day.bottleMl));
+      const newBottlesAwarded = Math.max(day.bottlesAwarded, bottlesNow);
+      const gainedBottle = newBottlesAwarded > day.bottlesAwarded;
+      const justCompletedGoal = !day.bonusAwarded && nextVolume >= day.goalMl;
+
+      applyStateUpdate(
+        (current) => ({
+          ...current,
+          hydrationHistory: {
+            ...current.hydrationHistory,
+            [dateKey]: {
+              ...day,
+              volumeMl: nextVolume,
+              bottlesAwarded: newBottlesAwarded,
+              bonusAwarded: day.bonusAwarded || justCompletedGoal,
+              entries: [
+                ...day.entries.slice(-39),
+                {
+                  id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                  ml: Math.round(ml),
+                  timestamp: Date.now(),
+                },
+              ],
+            },
+          },
+        }),
+        {
+          playSound: (enabled) => {
+            if (justCompletedGoal) playMissionCompleteSound(enabled);
+            else if (gainedBottle) playXpSound(enabled);
+            else playWaterSound(enabled);
+          },
+          toastOnBonus: justCompletedGoal
+            ? { title: 'Meta de hidratação concluída!', subtitle: '+20 XP bônus diário' }
+            : gainedBottle
+              ? { title: 'Garrafa concluída', subtitle: '+10 XP adicionados' }
+              : undefined,
+        }
+      );
+    },
+    [applyStateUpdate]
+  );
+
+  const handleUndoWater = useCallback((dateKey: string) => {
+    unlockAudio();
+    setState((prev) => {
+      const day = prev.hydrationHistory[dateKey];
+      if (!day || day.entries.length === 0) return prev;
+      const last = day.entries[day.entries.length - 1];
+      const nextState: EvolutionState = {
+        ...prev,
+        hydrationHistory: {
+          ...prev.hydrationHistory,
+          [dateKey]: {
+            ...day,
+            volumeMl: Math.max(0, day.volumeMl - last.ml),
+            entries: day.entries.slice(0, -1),
+          },
+        },
+      };
+      stateRef.current = nextState;
+      return nextState;
+    });
+  }, []);
+
+  const handleUpdateHydrationGoal = useCallback((bottleMl: number, bottleCount: number) => {
+    const todayKey = getTodayKey();
+    setState((prev) => {
+      const existing =
+        prev.hydrationHistory[todayKey] ??
+        createEmptyHydrationDay(todayKey, bottleMl, bottleCount);
+      const nextState: EvolutionState = {
+        ...prev,
+        hydrationBottleMl: bottleMl,
+        hydrationBottleCount: bottleCount,
+        hydrationHistory: {
+          ...prev.hydrationHistory,
+          [todayKey]: {
+            ...existing,
+            bottleMl,
+            bottleCount,
+            goalMl: bottleMl * bottleCount,
+          },
+        },
+      };
+      stateRef.current = nextState;
+      return nextState;
+    });
+  }, []);
+
+  // ---------- PILLAR 04: MONEY DASHBOARD ----------
+  const handleToggleApproach = useCallback(
+    (monthKey: string, num: number) => {
+      unlockAudio();
+      const prev = stateRef.current;
+      const month = prev.moneyMonths[monthKey] ?? createEmptyMoneyMonth(monthKey);
+      const isChecked = month.approaches.includes(num);
+      const nextApproaches = isChecked
+        ? month.approaches.filter((n) => n !== num)
+        : [...month.approaches, num].sort((a, b) => a - b);
+      const todayKey = getTodayKey();
+      const nextLogs = isChecked
+        ? month.approachLogs.filter((l) => l.number !== num)
+        : [...month.approachLogs, { number: num, date: todayKey, timestamp: Date.now() }];
+
+      const justHitGoal =
+        nextApproaches.length >= MONEY_APPROACHES_GOAL && !month.xpAwarded.approaches;
+
+      applyStateUpdate(
+        (current) => ({
+          ...current,
+          moneyMonths: {
+            ...current.moneyMonths,
+            [monthKey]: {
+              ...month,
+              approaches: nextApproaches,
+              approachLogs: nextLogs,
+              xpAwarded: {
+                ...month.xpAwarded,
+                approaches: month.xpAwarded.approaches || justHitGoal,
+              },
+            },
+          },
+        }),
+        {
+          playSound: (enabled) => {
+            if (justHitGoal) playMissionCompleteSound(enabled);
+            else if (!isChecked) playRepSound(enabled);
+          },
+          toastOnBonus: justHitGoal
+            ? { title: '100 abordagens concluídas!', subtitle: '+50 XP adicionados' }
+            : undefined,
+        }
+      );
+    },
+    [applyStateUpdate]
+  );
+
+  const handleQuickAddApproaches = useCallback(
+    (monthKey: string, amount: number) => {
+      unlockAudio();
+      const prev = stateRef.current;
+      const month = prev.moneyMonths[monthKey] ?? createEmptyMoneyMonth(monthKey);
+      const existing = new Set(month.approaches);
+      const toAdd: number[] = [];
+      for (let i = 1; i <= MONEY_APPROACHES_GOAL && toAdd.length < amount; i++) {
+        if (!existing.has(i)) toAdd.push(i);
+      }
+      if (toAdd.length === 0) return;
+
+      const todayKey = getTodayKey();
+      const nextApproaches = [...month.approaches, ...toAdd].sort((a, b) => a - b);
+      const nextLogs = [
+        ...month.approachLogs,
+        ...toAdd.map((number) => ({ number, date: todayKey, timestamp: Date.now() })),
+      ];
+      const justHitGoal =
+        nextApproaches.length >= MONEY_APPROACHES_GOAL && !month.xpAwarded.approaches;
+
+      applyStateUpdate(
+        (current) => ({
+          ...current,
+          moneyMonths: {
+            ...current.moneyMonths,
+            [monthKey]: {
+              ...month,
+              approaches: nextApproaches,
+              approachLogs: nextLogs,
+              xpAwarded: {
+                ...month.xpAwarded,
+                approaches: month.xpAwarded.approaches || justHitGoal,
+              },
+            },
+          },
+        }),
+        {
+          playSound: (enabled) => {
+            if (justHitGoal) playMissionCompleteSound(enabled);
+            else if (amount >= 5) playXpSound(enabled);
+            else playRepSound(enabled);
+          },
+          toastOnBonus: justHitGoal
+            ? { title: '100 abordagens concluídas!', subtitle: '+50 XP adicionados' }
+            : undefined,
+        }
+      );
+    },
+    [applyStateUpdate]
+  );
+
+  const handleAddPresentation = useCallback(
+    (monthKey: string, note: string) => {
+      unlockAudio();
+      const prev = stateRef.current;
+      const month = prev.moneyMonths[monthKey] ?? createEmptyMoneyMonth(monthKey);
+      if (month.presentations.length >= MONEY_PRESENTATIONS_GOAL) return;
+
+      const nextPresentations = [
+        ...month.presentations,
+        {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          note,
+          date: getTodayKey(),
+          timestamp: Date.now(),
+        },
+      ];
+      const justHitGoal =
+        nextPresentations.length >= MONEY_PRESENTATIONS_GOAL && !month.xpAwarded.presentations;
+
+      applyStateUpdate(
+        (current) => ({
+          ...current,
+          moneyMonths: {
+            ...current.moneyMonths,
+            [monthKey]: {
+              ...month,
+              presentations: nextPresentations,
+              xpAwarded: {
+                ...month.xpAwarded,
+                presentations: month.xpAwarded.presentations || justHitGoal,
+              },
+            },
+          },
+        }),
+        {
+          playSound: (enabled) => {
+            if (justHitGoal) playMissionCompleteSound(enabled);
+            else playRepSound(enabled);
+          },
+          toastOnBonus: justHitGoal
+            ? { title: '50 apresentações concluídas!', subtitle: '+50 XP adicionados' }
+            : undefined,
+        }
+      );
+    },
+    [applyStateUpdate]
+  );
+
+  const handleRemoveLastPresentation = useCallback((monthKey: string) => {
+    setState((prev) => {
+      const month = prev.moneyMonths[monthKey];
+      if (!month || month.presentations.length === 0) return prev;
+      const nextState: EvolutionState = {
+        ...prev,
+        moneyMonths: {
+          ...prev.moneyMonths,
+          [monthKey]: {
+            ...month,
+            presentations: month.presentations.slice(0, -1),
+          },
+        },
+      };
+      stateRef.current = nextState;
+      return nextState;
+    });
+  }, []);
+
+  const handleDeletePresentation = useCallback((monthKey: string, id: string) => {
+    setState((prev) => {
+      const month = prev.moneyMonths[monthKey];
+      if (!month) return prev;
+      const nextState: EvolutionState = {
+        ...prev,
+        moneyMonths: {
+          ...prev.moneyMonths,
+          [monthKey]: {
+            ...month,
+            presentations: month.presentations.filter((p) => p.id !== id),
+          },
+        },
+      };
+      stateRef.current = nextState;
+      return nextState;
+    });
+  }, []);
+
+  const handleAddClosing = useCallback(
+    (monthKey: string, entry: Omit<ClosingEntry, 'id' | 'timestamp'>) => {
+      unlockAudio();
+      const prev = stateRef.current;
+      const month = prev.moneyMonths[monthKey] ?? createEmptyMoneyMonth(monthKey);
+      const nextClosings: ClosingEntry[] = [
+        ...month.closings,
+        {
+          ...entry,
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          timestamp: Date.now(),
+        },
+      ];
+      const nextMonthCandidate = { ...month, closings: nextClosings };
+      const fin = getMonthFinancials(nextMonthCandidate, prev.exchangeRates);
+      const justHitClosings =
+        nextClosings.length >= MONEY_CLOSINGS_GOAL && !month.xpAwarded.closings;
+      const justHitRevenue =
+        fin.consolidatedBrl >= (month.goalBrl || MONEY_MONTHLY_GOAL_BRL) &&
+        !month.xpAwarded.revenueGoal;
+
+      applyStateUpdate(
+        (current) => ({
+          ...current,
+          moneyMonths: {
+            ...current.moneyMonths,
+            [monthKey]: {
+              ...month,
+              closings: nextClosings,
+              xpAwarded: {
+                ...month.xpAwarded,
+                closings: month.xpAwarded.closings || justHitClosings,
+                revenueGoal: month.xpAwarded.revenueGoal || justHitRevenue,
+              },
+            },
+          },
+        }),
+        {
+          playSound: (enabled) => {
+            if (justHitRevenue || justHitClosings) playMissionCompleteSound(enabled);
+            else playXpSound(enabled);
+          },
+          toastOnBonus: justHitRevenue
+            ? { title: 'Meta mensal de R$ 5.000 atingida!', subtitle: '+150 XP adicionados' }
+            : justHitClosings
+              ? { title: '50 fechamentos concluídos!', subtitle: '+100 XP adicionados' }
+              : { title: 'Venda registrada', subtitle: `${entry.client} · ${entry.currency}` },
+        }
+      );
+    },
+    [applyStateUpdate]
+  );
+
+  const handleCycleClosingStatus = useCallback((monthKey: string, id: string) => {
+    const order: PaymentStatus[] = ['pendente', 'parcial', 'recebido'];
+    setState((prev) => {
+      const month = prev.moneyMonths[monthKey];
+      if (!month) return prev;
+      const nextClosings = month.closings.map((c) => {
+        if (c.id !== id) return c;
+        const nextIdx = (order.indexOf(c.status) + 1) % order.length;
+        return { ...c, status: order[nextIdx] };
+      });
+      const nextState: EvolutionState = {
+        ...prev,
+        moneyMonths: {
+          ...prev.moneyMonths,
+          [monthKey]: { ...month, closings: nextClosings },
+        },
+      };
+      stateRef.current = nextState;
+      return nextState;
+    });
+  }, []);
+
+  const handleDeleteClosing = useCallback((monthKey: string, id: string) => {
+    setState((prev) => {
+      const month = prev.moneyMonths[monthKey];
+      if (!month) return prev;
+      const nextState: EvolutionState = {
+        ...prev,
+        moneyMonths: {
+          ...prev.moneyMonths,
+          [monthKey]: {
+            ...month,
+            closings: month.closings.filter((c) => c.id !== id),
+          },
+        },
+      };
+      stateRef.current = nextState;
+      return nextState;
+    });
+  }, []);
+
+  const handleUpdateExchangeRates = useCallback((rates: ExchangeRates) => {
+    setState((prev) => {
+      const nextState: EvolutionState = { ...prev, exchangeRates: rates };
+      stateRef.current = nextState;
+      return nextState;
+    });
+  }, []);
+
+  // Derived shared XP & physical stats
+  const xp = computeXpBreakdown(state);
+  const levelProgress = getLevelForXp(xp.total);
+  const totalReps = state.pushups + state.pullups;
+  const totalPercent = Math.min(100, Math.round((totalReps / TOTAL_MISSION_GOAL) * 100));
+  const isMissionComplete = totalReps >= TOTAL_MISSION_GOAL;
   const hasActiveReps = totalReps > 0;
-  const hasHistory = totalXp > 0 || state.completedMissions > 0;
+  const hasHistory = xp.total > 0 || state.completedMissions > 0;
 
   return (
     <div className="min-h-dvh bg-[#050706] text-[#F4F7F4] relative">
@@ -260,42 +851,42 @@ export default function App() {
       </div>
 
       {/* Top Navigation Bar — Clean 3-zone contract */}
-      <header className="sticky top-0 z-30 border-b border-[#26332A]/80 bg-[#050706]/88 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-[#26332A]/80 bg-[#050706]/90 backdrop-blur-md">
         <div className="mx-auto flex h-14 sm:h-16 max-w-6xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
           {/* Zone 1: Single-element brand wordmark */}
-          <a
-            href="#missao"
+          <button
+            type="button"
+            onClick={() => handleNavigate('overview')}
             className="font-display text-lg sm:text-xl font-extrabold tracking-[0.16em] text-[#F4F7F4] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#39FF14]"
           >
             EVOLUTION
-          </a>
+          </button>
 
-          {/* Zone 2: Clean single-line navigation links */}
+          {/* Zone 2: Desktop single-line navigation links */}
           <nav
             aria-label="Navegação principal"
-            className="hidden md:flex items-center gap-7 text-sm font-medium text-[#9AA69D]"
+            className="hidden md:flex items-center gap-6 text-sm font-medium"
           >
-            <a
-              href="#missao"
-              className="hover:text-[#F4F7F4] transition-colors whitespace-nowrap shrink-0"
-            >
-              Missão
-            </a>
-            <a
-              href="#progressao"
-              className="hover:text-[#F4F7F4] transition-colors whitespace-nowrap shrink-0"
-            >
-              Níveis
-            </a>
-            <a
-              href="#fases"
-              className="hover:text-[#F4F7F4] transition-colors whitespace-nowrap shrink-0"
-            >
-              Fases
-            </a>
+            {NAV_ITEMS.map((item) => {
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleNavigate(item.id)}
+                  className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${
+                    isActive
+                      ? 'border-[#39FF14] text-[#F4F7F4] font-semibold'
+                      : 'border-transparent text-[#9AA69D] hover:text-[#F4F7F4]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
           </nav>
 
-          {/* Zone 3: Primary utility action (sound toggle) */}
+          {/* Zone 3: Sound toggle */}
           <button
             type="button"
             onClick={handleToggleSound}
@@ -323,347 +914,268 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pb-16">
-        {/* Hero & Mission Overview */}
-        <section id="missao" className="pt-8 sm:pt-12 scroll-mt-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
-            {/* Left mission identity */}
-            <div className="lg:col-span-7 flex flex-col justify-between">
-              <div>
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#9AA69D]">
-                  <span className="text-[#12B76A] font-semibold">Treinamento físico</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono-num">Fase 01</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono-num">50 + 50</span>
-                </div>
+      <main className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 pb-28 md:pb-16">
+        {activeTab === 'overview' && (
+          <OverviewSection state={state} xp={xp} onNavigate={handleNavigate} />
+        )}
 
-                <h1 className="mt-3 font-display text-[clamp(2.25rem,5vw,3.75rem)] font-extrabold leading-[1.06] tracking-tight text-[#F4F7F4] [text-wrap:balance]">
-                  Disciplina é evolução.
-                </h1>
-
-                <p className="mt-4 max-w-xl text-base sm:text-[17px] leading-relaxed text-[#9AA69D]">
-                  Uma missão. Dois exercícios. Um objetivo. Complete{' '}
-                  <span className="font-mono-num font-semibold text-[#F4F7F4]">
-                    {TOTAL_MISSION_GOAL} repetições
-                  </span>{' '}
-                  divididas em quantas séries precisar.
-                </p>
-              </div>
-
-              {/* Compact active level bar inside hero */}
-              <div className="mt-8 rounded-2xl border border-[#26332A] bg-[#101612] p-5">
-                <div className="flex items-center justify-between gap-4">
+        {activeTab === 'physical' && (
+          <div className="space-y-12">
+            {/* Physical Hero & Mission Overview */}
+            <section>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
+                <div className="lg:col-span-7 flex flex-col justify-between">
                   <div>
-                    <p className="text-xs text-[#9AA69D]">Nível atual</p>
-                    <p className="mt-1 font-display text-xl font-bold text-[#F4F7F4]">
-                      Nível {levelProgress.current.code}{' '}
-                      <span className="font-sans font-normal text-[#26332A]">·</span>{' '}
-                      <span className="text-[#39FF14]">{levelProgress.current.title}</span>
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#9AA69D]">
+                      <span className="text-[#12B76A] font-semibold">Pilar 01 · PHYSICAL</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono-num">Fase 01</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono-num">50 + 50</span>
+                    </div>
+
+                    <h1 className="mt-3 font-display text-[clamp(2.25rem,5vw,3.75rem)] font-extrabold leading-[1.06] tracking-tight text-[#F4F7F4] [text-wrap:balance]">
+                      Disciplina é evolução.
+                    </h1>
+
+                    <p className="mt-4 max-w-xl text-base sm:text-[17px] leading-relaxed text-[#9AA69D]">
+                      Uma missão. Dois exercícios. Um objetivo. Complete{' '}
+                      <span className="font-mono-num font-semibold text-[#F4F7F4]">
+                        {TOTAL_MISSION_GOAL} repetições
+                      </span>{' '}
+                      divididas em quantas séries precisar.
                     </p>
                   </div>
-                  <div className="text-right">
-                    <p className="text-xs text-[#9AA69D]">XP total</p>
-                    <p className="mt-1 font-mono-num text-xl font-bold text-[#F4F7F4]">
-                      {formatNumber(totalXp)} <span className="text-xs font-medium text-[#9AA69D]">XP</span>
-                    </p>
-                  </div>
-                </div>
 
-                <div className="mt-4">
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#151D17]">
-                    <div
-                      className="h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
-                      style={{
-                        background: 'linear-gradient(90deg, #12B76A 0%, #39FF14 100%)',
-                        transform: `scaleX(${levelProgress.progressPercent / 100})`,
-                      }}
-                    />
-                  </div>
-                  <div className="mt-2 flex items-center justify-between gap-2 text-xs text-[#9AA69D]">
-                    {levelProgress.next ? (
-                      <>
-                        <span>
-                          Próximo: Nível {levelProgress.next.code} · {levelProgress.next.title}
-                        </span>
-                        <span className="font-mono-num">
-                          Faltam {formatNumber(levelProgress.xpNeededForNext ?? 0)} XP
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <span>Nível máximo alcançado</span>
-                        <span className="font-mono-num text-[#39FF14]">Elite</span>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Right focal anchor: total progress ring */}
-            <div className="lg:col-span-5 flex flex-col items-center justify-center rounded-2xl border border-[#26332A] bg-[#101612] p-6 sm:p-8 text-center">
-              <p className="text-xs font-medium text-[#9AA69D]">Conclusão da missão</p>
-              <div className="my-5">
-                <ProgressRing
-                  percent={totalPercent}
-                  currentReps={totalReps}
-                  goalReps={TOTAL_MISSION_GOAL}
-                  size={196}
-                />
-              </div>
-              <p className="text-xs text-[#9AA69D]">
-                Recompensa da missão:{' '}
-                <span className="font-mono-num font-semibold text-[#F4F7F4]">
-                  {TOTAL_MISSION_GOAL + MISSION_COMPLETION_BONUS_XP} XP
-                </span>
-              </p>
-              <p className="mt-1 text-[11px] font-mono-num text-[#9AA69D]/80">
-                {TOTAL_MISSION_GOAL} XP repetições + {MISSION_COMPLETION_BONUS_XP} XP bônus
-              </p>
-            </div>
-          </div>
-
-          {/* 4-column summary KPI strip */}
-          <div className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div className="rounded-2xl border border-[#26332A] bg-[#101612] p-4 sm:p-5">
-              <p className="text-xs text-[#9AA69D]">Total realizado</p>
-              <p className="mt-2 font-mono-num text-2xl sm:text-[26px] font-bold text-[#F4F7F4]">
-                {totalReps}
-                <span className="text-sm font-medium text-[#9AA69D]"> / {TOTAL_MISSION_GOAL}</span>
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-[#26332A] bg-[#101612] p-4 sm:p-5">
-              <p className="text-xs text-[#9AA69D]">Flexões</p>
-              <p className="mt-2 font-mono-num text-2xl sm:text-[26px] font-bold text-[#F4F7F4]">
-                {state.pushups}
-                <span className="text-sm font-medium text-[#9AA69D]"> / {EXERCISE_GOAL}</span>
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-[#26332A] bg-[#101612] p-4 sm:p-5">
-              <p className="text-xs text-[#9AA69D]">Barras</p>
-              <p className="mt-2 font-mono-num text-2xl sm:text-[26px] font-bold text-[#F4F7F4]">
-                {state.pullups}
-                <span className="text-sm font-medium text-[#9AA69D]"> / {EXERCISE_GOAL}</span>
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-[#26332A] bg-[#101612] p-4 sm:p-5">
-              <p className="text-xs text-[#9AA69D]">Missões concluídas</p>
-              <p className="mt-2 font-mono-num text-2xl sm:text-[26px] font-bold text-[#39FF14]">
-                {state.completedMissions}
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* Checklist Exercises */}
-        <section aria-labelledby="checklist-heading" className="mt-12 sm:mt-14">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div>
-              <h2
-                id="checklist-heading"
-                className="font-display text-2xl font-bold tracking-tight text-[#F4F7F4]"
-              >
-                Checklist da missão
-              </h2>
-              <p className="mt-1 text-sm text-[#9AA69D]">
-                Registre cada repetição no seu ritmo. Cada repetição vale +1 XP.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2.5 shrink-0">
-              {isMissionComplete && (
-                <button
-                  type="button"
-                  onClick={() => setMissionModalOpen(true)}
-                  className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-[#39FF14] px-4 text-xs sm:text-sm font-bold text-[#050706] transition-all duration-150 hover:bg-[#52FF2E] evo-neon-glow active:scale-[0.98] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#39FF14]"
-                >
-                  <Trophy className="h-4 w-4" aria-hidden="true" />
-                  <span>Ver conquista</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setResetModalOpen(true)}
-                className="min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-[#26332A] bg-[#101612] px-4 text-xs sm:text-sm font-semibold text-[#9AA69D] transition-colors duration-150 hover:border-[#9AA69D]/60 hover:text-[#F4F7F4] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#39FF14]"
-              >
-                <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                <span>Reiniciar missão</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-5 lg:gap-6 items-stretch">
-            <ExerciseCard
-              id="pushups"
-              indexLabel="01"
-              title="Flexões"
-              subtitle="Peitoral, ombros e core com execução controlada."
-              count={state.pushups}
-              sets={state.sessionSets}
-              onAdd={handleAddReps}
-              onRemove={handleRemoveRep}
-            />
-            <ExerciseCard
-              id="pullups"
-              indexLabel="02"
-              title="Barras"
-              subtitle="Dorsais, bíceps e força de tração completa."
-              count={state.pullups}
-              sets={state.sessionSets}
-              onAdd={handleAddReps}
-              onRemove={handleRemoveRep}
-            />
-          </div>
-
-          {/* Quiet XP breakdown strip */}
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-[#26332A]/70 pt-4 text-xs text-[#9AA69D]">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span>Cada flexão: +1 XP</span>
-              <span aria-hidden="true">·</span>
-              <span>Cada barra: +1 XP</span>
-              <span aria-hidden="true">·</span>
-              <span>Conclusão das 100 repetições: +30 XP bônus</span>
-            </div>
-            <div className="font-mono-num text-[#F4F7F4]/85">
-              Total histórico: {formatNumber(state.totalLifetimeReps)} reps
-            </div>
-          </div>
-        </section>
-
-        {/* Levels Progression System */}
-        <section id="progressao" className="mt-16 sm:mt-20 scroll-mt-20">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-            <div>
-              <h2 className="font-display text-2xl font-bold tracking-tight text-[#F4F7F4]">
-                Sistema de níveis
-              </h2>
-              <p className="mt-1 text-sm text-[#9AA69D]">
-                Cada missão concluída soma 130 XP para evoluir sua classificação.
-              </p>
-            </div>
-            <div className="text-xs font-mono-num text-[#9AA69D]">
-              Progresso salvo localmente
-            </div>
-          </div>
-
-          <div className="mt-6 overflow-hidden rounded-2xl border border-[#26332A] bg-[#101612]">
-            <div className="divide-y divide-[#26332A]/80">
-              {LEVELS.map((lvl) => {
-                const isCurrent = levelProgress.current.level === lvl.level;
-                const isUnlocked = totalXp >= lvl.minXp;
-                return (
-                  <div
-                    key={lvl.level}
-                    className={`flex flex-wrap items-center justify-between gap-4 px-5 sm:px-6 py-4 transition-colors ${
-                      isCurrent ? 'bg-[#151D17]' : ''
-                    }`}
-                  >
-                    <div className="flex items-center gap-4">
-                      <span
-                        className={`font-mono-num text-sm font-bold w-8 ${
-                          isCurrent
-                            ? 'text-[#39FF14]'
-                            : isUnlocked
-                              ? 'text-[#12B76A]'
-                              : 'text-[#9AA69D]/60'
-                        }`}
-                      >
-                        {lvl.code}
-                      </span>
+                  <div className="mt-8 rounded-2xl border border-[#26332A] bg-[#101612] p-5">
+                    <div className="flex items-center justify-between gap-4">
                       <div>
-                        <p
-                          className={`text-sm sm:text-base font-semibold ${
-                            isCurrent ? 'text-[#F4F7F4]' : isUnlocked ? 'text-[#F4F7F4]/90' : 'text-[#9AA69D]'
-                          }`}
-                        >
-                          {lvl.title}
+                        <p className="text-xs text-[#9AA69D]">Nível geral</p>
+                        <p className="mt-1 font-display text-xl font-bold text-[#F4F7F4]">
+                          Nível {levelProgress.current.code}{' '}
+                          <span className="font-sans font-normal text-[#26332A]">·</span>{' '}
+                          <span className="text-[#39FF14]">{levelProgress.current.title}</span>
                         </p>
-                        <p className="font-mono-num text-xs text-[#9AA69D]">{lvl.rangeLabel}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-xs text-[#9AA69D]">XP total</p>
+                        <p className="mt-1 font-mono-num text-xl font-bold text-[#F4F7F4]">
+                          {formatNumber(xp.total)}{' '}
+                          <span className="text-xs font-medium text-[#9AA69D]">XP</span>
+                        </p>
                       </div>
                     </div>
 
-                    <div className="text-xs font-semibold">
-                      {isCurrent ? (
-                        <span className="inline-flex items-center gap-1.5 text-[#39FF14]">
-                          <Award className="h-3.5 w-3.5" aria-hidden="true" />
-                          Nível atual
-                        </span>
-                      ) : isUnlocked ? (
-                        <span className="inline-flex items-center gap-1.5 text-[#12B76A]">
-                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                          Alcançado
-                        </span>
-                      ) : (
-                        <span className="font-mono-num text-[#9AA69D]">
-                          Faltam {formatNumber(lvl.minXp - totalXp)} XP
-                        </span>
-                      )}
+                    <div className="mt-4">
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-[#151D17]">
+                        <div
+                          className="h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+                          style={{
+                            background: 'linear-gradient(90deg, #12B76A 0%, #39FF14 100%)',
+                            transform: `scaleX(${levelProgress.progressPercent / 100})`,
+                          }}
+                        />
+                      </div>
+                      <div className="mt-2 flex items-center justify-between gap-2 text-xs text-[#9AA69D]">
+                        {levelProgress.next ? (
+                          <>
+                            <span>
+                              Próximo: Nível {levelProgress.next.code} · {levelProgress.next.title}
+                            </span>
+                            <span className="font-mono-num">
+                              Faltam {formatNumber(levelProgress.xpNeededForNext ?? 0)} XP
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span>Nível máximo alcançado</span>
+                            <span className="font-mono-num text-[#39FF14]">Elite</span>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
+                </div>
 
-        {/* Future Phases Roadmap */}
-        <section id="fases" className="mt-16 sm:mt-20 scroll-mt-20">
-          <h2 className="font-display text-2xl font-bold tracking-tight text-[#F4F7F4]">
-            Próximas fases
-          </h2>
-          <p className="mt-1 max-w-2xl text-sm text-[#9AA69D]">
-            Estrutura preparada para crescer de um checklist físico para um sistema completo de
-            evolução pessoal.
-          </p>
-
-          <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
-            {ROADMAP_PHASES.map((phase) => (
-              <div
-                key={phase.code}
-                className={`flex flex-col justify-between rounded-2xl border p-5 ${
-                  phase.current
-                    ? 'border-[#39FF14]/45 bg-[#151D17]'
-                    : 'border-[#26332A] bg-[#101612]'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-3 text-xs">
-                    <span
-                      className={`font-mono-num font-bold ${
-                        phase.current ? 'text-[#39FF14]' : 'text-[#9AA69D]'
-                      }`}
-                    >
-                      {phase.code}
-                    </span>
-                    {phase.current && (
-                      <span className="font-semibold text-[#39FF14]">Fase atual</span>
-                    )}
+                <div className="lg:col-span-5 flex flex-col items-center justify-center rounded-2xl border border-[#26332A] bg-[#101612] p-6 sm:p-8 text-center">
+                  <p className="text-xs font-medium text-[#9AA69D]">Conclusão da missão</p>
+                  <div className="my-5">
+                    <ProgressRing
+                      percent={totalPercent}
+                      currentReps={totalReps}
+                      goalReps={TOTAL_MISSION_GOAL}
+                      size={196}
+                    />
                   </div>
-                  <h3 className="mt-3 font-display text-lg font-bold text-[#F4F7F4]">
-                    {phase.title}
-                  </h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-[#9AA69D]">
-                    {phase.description}
+                  <p className="text-xs text-[#9AA69D]">
+                    Recompensa da missão:{' '}
+                    <span className="font-mono-num font-semibold text-[#F4F7F4]">
+                      {TOTAL_MISSION_GOAL + MISSION_COMPLETION_BONUS_XP} XP
+                    </span>
+                  </p>
+                  <p className="mt-1 text-[11px] font-mono-num text-[#9AA69D]/80">
+                    {TOTAL_MISSION_GOAL} XP repetições + {MISSION_COMPLETION_BONUS_XP} XP bônus
                   </p>
                 </div>
               </div>
-            ))}
+
+              {/* 4-column summary KPI strip */}
+              <div className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <div className="rounded-2xl border border-[#26332A] bg-[#101612] p-4 sm:p-5">
+                  <p className="text-xs text-[#9AA69D]">Total realizado</p>
+                  <p className="mt-2 font-mono-num text-2xl sm:text-[26px] font-bold text-[#F4F7F4]">
+                    {totalReps}
+                    <span className="text-sm font-medium text-[#9AA69D]"> / {TOTAL_MISSION_GOAL}</span>
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-[#26332A] bg-[#101612] p-4 sm:p-5">
+                  <p className="text-xs text-[#9AA69D]">Flexões</p>
+                  <p className="mt-2 font-mono-num text-2xl sm:text-[26px] font-bold text-[#F4F7F4]">
+                    {state.pushups}
+                    <span className="text-sm font-medium text-[#9AA69D]"> / {EXERCISE_GOAL}</span>
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-[#26332A] bg-[#101612] p-4 sm:p-5">
+                  <p className="text-xs text-[#9AA69D]">Barras</p>
+                  <p className="mt-2 font-mono-num text-2xl sm:text-[26px] font-bold text-[#F4F7F4]">
+                    {state.pullups}
+                    <span className="text-sm font-medium text-[#9AA69D]"> / {EXERCISE_GOAL}</span>
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-[#26332A] bg-[#101612] p-4 sm:p-5">
+                  <p className="text-xs text-[#9AA69D]">Missões concluídas</p>
+                  <p className="mt-2 font-mono-num text-2xl sm:text-[26px] font-bold text-[#39FF14]">
+                    {state.completedMissions}
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            {/* Checklist Exercises */}
+            <section aria-labelledby="checklist-heading">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                  <h2
+                    id="checklist-heading"
+                    className="font-display text-2xl font-bold tracking-tight text-[#F4F7F4]"
+                  >
+                    Checklist da missão
+                  </h2>
+                  <p className="mt-1 text-sm text-[#9AA69D]">
+                    Registre cada repetição no seu ritmo. Cada repetição vale +1 XP.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2.5 shrink-0">
+                  {isMissionComplete && (
+                    <button
+                      type="button"
+                      onClick={() => setMissionModalOpen(true)}
+                      className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-[#39FF14] px-4 text-xs sm:text-sm font-bold text-[#050706] transition-all hover:bg-[#52FF2E] evo-neon-glow active:scale-[0.98] whitespace-nowrap"
+                    >
+                      <Trophy className="h-4 w-4" aria-hidden="true" />
+                      <span>Ver conquista</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setResetModalOpen(true)}
+                    className="min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-[#26332A] bg-[#101612] px-4 text-xs sm:text-sm font-semibold text-[#9AA69D] transition-colors hover:border-[#9AA69D]/60 hover:text-[#F4F7F4] whitespace-nowrap"
+                  >
+                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                    <span>Reiniciar missão</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-5 lg:gap-6 items-stretch">
+                <ExerciseCard
+                  id="pushups"
+                  indexLabel="01"
+                  title="Flexões"
+                  subtitle="Peitoral, ombros e core com execução controlada."
+                  count={state.pushups}
+                  sets={state.sessionSets}
+                  onAdd={handleAddReps}
+                  onRemove={handleRemoveRep}
+                />
+                <ExerciseCard
+                  id="pullups"
+                  indexLabel="02"
+                  title="Barras"
+                  subtitle="Dorsais, bíceps e força de tração completa."
+                  count={state.pullups}
+                  sets={state.sessionSets}
+                  onAdd={handleAddReps}
+                  onRemove={handleRemoveRep}
+                />
+              </div>
+
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-[#26332A]/70 pt-4 text-xs text-[#9AA69D]">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span>Cada flexão: +1 XP</span>
+                  <span aria-hidden="true">·</span>
+                  <span>Cada barra: +1 XP</span>
+                  <span aria-hidden="true">·</span>
+                  <span>Conclusão das 100 repetições: +30 XP bônus</span>
+                </div>
+                <div className="font-mono-num text-[#F4F7F4]/85">
+                  Total histórico: {formatNumber(state.totalLifetimeReps)} reps
+                </div>
+              </div>
+            </section>
           </div>
-        </section>
+        )}
+
+        {activeTab === 'mindset' && (
+          <MindsetSection
+            mindsetHistory={state.mindsetHistory}
+            soundEnabled={state.soundEnabled}
+            totalMindsetXp={xp.mindset}
+            onUpdateSessionElapsed={handleUpdateSessionElapsed}
+            onCompleteSession={handleCompleteSession}
+            onResetSessionTimer={handleResetSessionTimer}
+          />
+        )}
+
+        {activeTab === 'hydration' && (
+          <HydrationSection
+            hydrationHistory={state.hydrationHistory}
+            bottleMl={state.hydrationBottleMl}
+            bottleCount={state.hydrationBottleCount}
+            totalHydrationXp={xp.hydration}
+            onAddWater={handleAddWater}
+            onUndoWater={handleUndoWater}
+            onUpdateGoal={handleUpdateHydrationGoal}
+          />
+        )}
+
+        {activeTab === 'money' && (
+          <MoneySection
+            moneyMonths={state.moneyMonths}
+            exchangeRates={state.exchangeRates}
+            totalMoneyXp={xp.money}
+            onToggleApproach={handleToggleApproach}
+            onQuickAddApproaches={handleQuickAddApproaches}
+            onAddPresentation={handleAddPresentation}
+            onRemoveLastPresentation={handleRemoveLastPresentation}
+            onDeletePresentation={handleDeletePresentation}
+            onAddClosing={handleAddClosing}
+            onCycleClosingStatus={handleCycleClosingStatus}
+            onDeleteClosing={handleDeleteClosing}
+            onUpdateExchangeRates={handleUpdateExchangeRates}
+          />
+        )}
       </main>
 
       {/* Footer */}
-      <footer className="relative z-10 border-t border-[#26332A]/70 py-8">
+      <footer className="relative z-10 border-t border-[#26332A]/70 pt-8 pb-24 md:pb-8">
         <div className="mx-auto flex max-w-6xl flex-col sm:flex-row items-center justify-between gap-4 px-4 sm:px-6 lg:px-8 text-xs text-[#9AA69D]">
           <p>
             <span className="font-display font-bold tracking-[0.14em] text-[#F4F7F4]">
               EVOLUTION
             </span>{' '}
-            <span aria-hidden="true">—</span> Become better every day.
+            <span aria-hidden="true">—</span> DISCIPLINE IS EVERYTHING.
           </p>
           <button
             type="button"
@@ -675,29 +1187,62 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Level-up floating toast (when leveling up outside mission completion modal) */}
-      {levelUpToast && (
+      {/* Mobile Bottom Tab Bar (Thumb Zone) */}
+      <nav
+        aria-label="Navegação móvel"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[#26332A] bg-[#050706]/95 backdrop-blur-md"
+      >
+        <div className="grid grid-cols-5 h-16">
+          {NAV_ITEMS.map((item) => {
+            const isActive = activeTab === item.id;
+            const Icon =
+              item.id === 'overview'
+                ? LayoutGrid
+                : item.id === 'physical'
+                  ? Dumbbell
+                  : item.id === 'mindset'
+                    ? Brain
+                    : item.id === 'hydration'
+                      ? Droplets
+                      : TrendingUp;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleNavigate(item.id)}
+                className={`flex flex-col items-center justify-center gap-1 min-h-[44px] transition-colors ${
+                  isActive ? 'text-[#39FF14]' : 'text-[#9AA69D]'
+                }`}
+              >
+                <Icon className="h-5 w-5" aria-hidden="true" />
+                <span className="text-[10px] font-semibold tracking-tight">{item.shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Reward / Level-up Toast */}
+      {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 left-1/2 z-40 flex items-center gap-3 rounded-2xl border border-[#39FF14]/50 bg-[#101612] px-5 py-3.5 text-sm shadow-2xl animate-evo-toast-in evo-neon-glow"
+          className="fixed bottom-20 md:bottom-6 left-1/2 z-40 flex items-center gap-3 rounded-2xl border border-[#39FF14]/50 bg-[#101612] px-5 py-3.5 text-sm shadow-2xl animate-evo-toast-in evo-neon-glow max-w-[92vw]"
         >
           <ArrowUpRight className="h-5 w-5 text-[#39FF14] shrink-0" aria-hidden="true" />
-          <div className="whitespace-nowrap">
-            <span className="font-semibold text-[#39FF14]">Evolução de nível</span>
+          <div className="truncate">
+            <span className="font-semibold text-[#39FF14]">{toast.title}</span>
             <span className="mx-2 text-[#26332A]" aria-hidden="true">·</span>
-            <span className="font-semibold text-[#F4F7F4]">
-              Nível {levelUpToast.code} · {levelUpToast.title}
-            </span>
+            <span className="font-semibold text-[#F4F7F4]">{toast.subtitle}</span>
           </div>
         </div>
       )}
 
-      {/* Mission Complete Celebration Modal */}
+      {/* Mission Complete Celebration Modal (Physical) */}
       <MissionCompleteModal
         open={missionModalOpen}
         leveledUpTo={leveledUpInfo}
-        totalXp={totalXp}
+        totalXp={xp.total}
         currentLevel={levelProgress.current}
         onClose={() => setMissionModalOpen(false)}
         onStartNewMission={handleRestartMission}

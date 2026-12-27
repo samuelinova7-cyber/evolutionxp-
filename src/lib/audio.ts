@@ -59,14 +59,17 @@ function playTone(
   }
 
   gain.gain.setValueAtTime(0.0001, options.startTime);
-  gain.gain.linearRampToValueAtTime(options.volume, options.startTime + Math.min(0.025, options.duration * 0.25));
+  gain.gain.linearRampToValueAtTime(
+    options.volume,
+    options.startTime + Math.min(0.025, options.duration * 0.25)
+  );
   gain.gain.exponentialRampToValueAtTime(0.0001, options.startTime + options.duration);
 
   osc.connect(gain);
   gain.connect(ctx.destination);
 
   osc.start(options.startTime);
-  osc.stop(options.startTime + options.duration + 0.02);
+  osc.stop(options.startTime + options.duration + 0.03);
 }
 
 /**
@@ -76,13 +79,9 @@ export function playStartupSound(enabled: boolean): void {
   if (!enabled) return;
   const ctx = getAudioContext();
   if (!ctx) return;
-
-  if (ctx.state === 'suspended') {
-    ctx.resume().catch(() => {});
-  }
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
 
   const now = ctx.currentTime;
-  // Sub bass power-up sweep
   playTone(ctx, {
     type: 'sawtooth',
     startFreq: 75,
@@ -91,7 +90,6 @@ export function playStartupSound(enabled: boolean): void {
     duration: 0.42,
     volume: 0.035,
   });
-  // Clean digital rising tone
   playTone(ctx, {
     type: 'triangle',
     startFreq: 180,
@@ -100,7 +98,6 @@ export function playStartupSound(enabled: boolean): void {
     duration: 0.44,
     volume: 0.075,
   });
-  // Crisp confirmation peak
   playTone(ctx, {
     type: 'sine',
     startFreq: 880,
@@ -167,7 +164,7 @@ export function playMissionCompleteSound(enabled: boolean): void {
   if (ctx.state === 'suspended') ctx.resume().catch(() => {});
 
   const now = ctx.currentTime;
-  const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
+  const notes = [523.25, 659.25, 783.99, 1046.5];
   notes.forEach((freq, i) => {
     playTone(ctx, {
       type: i === notes.length - 1 ? 'triangle' : 'sine',
@@ -189,17 +186,16 @@ export function playLevelUpSound(enabled: boolean): void {
   if (ctx.state === 'suspended') ctx.resume().catch(() => {});
 
   const now = ctx.currentTime;
-  // Deep foundation pulse
   playTone(ctx, {
     type: 'triangle',
-    startFreq: 130.81, // C3
-    endFreq: 261.63, // C4
+    startFreq: 130.81,
+    endFreq: 261.63,
     startTime: now,
     duration: 0.65,
     volume: 0.09,
   });
 
-  const chord = [392.0, 523.25, 659.25, 783.99, 1046.5]; // G4 C5 E5 G5 C6
+  const chord = [392.0, 523.25, 659.25, 783.99, 1046.5];
   chord.forEach((freq, i) => {
     playTone(ctx, {
       type: i >= 3 ? 'triangle' : 'sine',
@@ -208,5 +204,81 @@ export function playLevelUpSound(enabled: boolean): void {
       duration: 0.65 - i * 0.04,
       volume: 0.065,
     });
+  });
+}
+
+/**
+ * Som suave ao iniciar sessão de meditação (sinos harmônicos lentos).
+ */
+export function playMeditationStartSound(enabled: boolean): void {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+
+  const now = ctx.currentTime;
+  playTone(ctx, {
+    type: 'sine',
+    startFreq: 261.63, // C4
+    startTime: now,
+    duration: 0.9,
+    volume: 0.07,
+  });
+  playTone(ctx, {
+    type: 'sine',
+    startFreq: 392.0, // G4
+    startTime: now + 0.14,
+    duration: 0.85,
+    volume: 0.05,
+  });
+}
+
+/**
+ * Som suave e ressonante ao concluir sessão de meditação.
+ */
+export function playMeditationCompleteSound(enabled: boolean): void {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+
+  const now = ctx.currentTime;
+  const notes = [261.63, 329.63, 392.0, 523.25];
+  notes.forEach((freq, i) => {
+    playTone(ctx, {
+      type: 'sine',
+      startFreq: freq,
+      startTime: now + i * 0.22,
+      duration: 1.15 - i * 0.1,
+      volume: 0.065,
+    });
+  });
+}
+
+/**
+ * Som fluido de confirmação ao registrar água.
+ */
+export function playWaterSound(enabled: boolean): void {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+
+  const now = ctx.currentTime;
+  playTone(ctx, {
+    type: 'sine',
+    startFreq: 380,
+    endFreq: 760,
+    startTime: now,
+    duration: 0.11,
+    volume: 0.075,
+  });
+  playTone(ctx, {
+    type: 'sine',
+    startFreq: 640,
+    endFreq: 980,
+    startTime: now + 0.06,
+    duration: 0.14,
+    volume: 0.05,
   });
 }
