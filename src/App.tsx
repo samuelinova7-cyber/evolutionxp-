@@ -13,14 +13,18 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ExerciseCard } from './components/ExerciseCard';
 import { HydrationSection } from './components/HydrationSection';
+import { LevelUpModal } from './components/LevelUpModal';
 import { MindsetSection } from './components/MindsetSection';
 import { MissionCompleteModal } from './components/MissionCompleteModal';
 import { MoneySection } from './components/MoneySection';
 import { OverviewSection } from './components/OverviewSection';
+import { ParticleBackground } from './components/ParticleBackground';
 import { ProgressRing } from './components/ProgressRing';
 import { ResetConfirmModal } from './components/ResetConfirmModal';
 import { SplashScreen } from './components/SplashScreen';
 import {
+  playClickSound,
+  playHoverSound,
   playLevelUpSound,
   playMeditationCompleteSound,
   playMissionCompleteSound,
@@ -75,10 +79,10 @@ export default function App() {
   const [missionModalOpen, setMissionModalOpen] = useState(false);
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [leveledUpInfo, setLeveledUpInfo] = useState<LevelInfo | null>(null);
-  const [toast, setToast] = useState<{ title: string; subtitle: string; isLevel?: boolean } | null>(
-    null
-  );
+  const [levelUpModalLevel, setLevelUpModalLevel] = useState<LevelInfo | null>(null);
+  const [toast, setToast] = useState<{ title: string; subtitle: string } | null>(null);
   const toastTimerRef = useRef<number | undefined>(undefined);
+  const lastHoverElRef = useRef<Element | null>(null);
 
   const stateRef = useRef<EvolutionState>(state);
   stateRef.current = state;
@@ -87,6 +91,7 @@ export default function App() {
     saveEvolutionState(state);
   }, [state]);
 
+  // First gesture unlocks Web Audio API (browser autoplay policy safe)
   useEffect(() => {
     const unlock = () => {
       unlockAudio();
@@ -101,18 +106,41 @@ export default function App() {
     };
   }, []);
 
+  // Global subtle hover minigame sound on interactive controls (throttled)
+  useEffect(() => {
+    const handlePointerOver = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      const target = e.target as Element | null;
+      const interactive = target?.closest('button:not(:disabled), a[href], [role="button"]');
+      if (!interactive || interactive === lastHoverElRef.current) return;
+      lastHoverElRef.current = interactive;
+      playHoverSound(stateRef.current.soundEnabled);
+    };
+
+    const handlePointerLeave = () => {
+      lastHoverElRef.current = null;
+    };
+
+    document.addEventListener('pointerover', handlePointerOver, { passive: true });
+    document.addEventListener('pointerout', handlePointerLeave, { passive: true });
+    return () => {
+      document.removeEventListener('pointerover', handlePointerOver);
+      document.removeEventListener('pointerout', handlePointerLeave);
+    };
+  }, []);
+
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     };
   }, []);
 
-  const showToast = useCallback((title: string, subtitle: string, isLevel = false) => {
-    setToast({ title, subtitle, isLevel });
+  const showToast = useCallback((title: string, subtitle: string) => {
+    setToast({ title, subtitle });
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => {
       setToast(null);
-    }, 4000);
+    }, 3800);
   }, []);
 
   const applyStateUpdate = useCallback(
@@ -121,7 +149,7 @@ export default function App() {
       options?: {
         playSound?: (soundEnabled: boolean, leveledUp: boolean) => void;
         toastOnBonus?: { title: string; subtitle: string };
-        suppressLevelToast?: boolean;
+        suppressLevelModal?: boolean;
       }
     ) => {
       const prev = stateRef.current;
@@ -142,22 +170,19 @@ export default function App() {
         options.playSound(prev.soundEnabled, leveledUp);
       }
 
-      if (leveledUp && !options?.suppressLevelToast) {
+      if (leveledUp && !options?.suppressLevelModal) {
         playLevelUpSound(prev.soundEnabled);
-        showToast(
-          'Evolução de nível',
-          `Nível ${nextLevel.code} · ${nextLevel.title}`,
-          true
-        );
+        setLevelUpModalLevel(nextLevel);
       } else if (options?.toastOnBonus) {
-        showToast(options.toastOnBonus.title, options.toastOnBonus.subtitle, false);
+        showToast(options.toastOnBonus.title, options.toastOnBonus.subtitle);
       }
     },
     [showToast]
   );
 
-  // Switch tab & scroll smoothly to top
   const handleNavigate = useCallback((tab: AppTab) => {
+    unlockAudio();
+    playClickSound(stateRef.current.soundEnabled);
     setActiveTab(tab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
@@ -167,93 +192,91 @@ export default function App() {
     unlockAudio();
     const prev = stateRef.current;
     const nextEnabled = !prev.soundEnabled;
-    if (nextEnabled) playRepSound(true);
+    if (nextEnabled) playClickSound(true);
     const nextState: EvolutionState = { ...prev, soundEnabled: nextEnabled };
     stateRef.current = nextState;
     setState(nextState);
   }, []);
 
   // ---------- PILLAR 01: PHYSICAL ----------
-  const handleAddReps = useCallback(
-    (exercise: ExerciseId, amount: number) => {
-      unlockAudio();
-      const prev = stateRef.current;
-      const currentCount = prev[exercise];
-      if (currentCount >= EXERCISE_GOAL) return;
-      const actualAdded = Math.min(amount, EXERCISE_GOAL - currentCount);
-      if (actualAdded <= 0) return;
+  const handleAddReps = useCallback((exercise: ExerciseId, amount: number) => {
+    unlockAudio();
+    const prev = stateRef.current;
+    const currentCount = prev[exercise];
+    if (currentCount >= EXERCISE_GOAL) return;
+    const actualAdded = Math.min(amount, EXERCISE_GOAL - currentCount);
+    if (actualAdded <= 0) return;
 
-      const prevXp = computeTotalXp(prev);
-      const prevLevel = getLevelForXp(prevXp).current;
+    const prevXp = computeTotalXp(prev);
+    const prevLevel = getLevelForXp(prevXp).current;
 
-      const nextPushups = exercise === 'pushups' ? prev.pushups + actualAdded : prev.pushups;
-      const nextPullups = exercise === 'pullups' ? prev.pullups + actualAdded : prev.pullups;
-      const nextTotalReps = nextPushups + nextPullups;
-      const justCompletedMission =
-        nextTotalReps >= TOTAL_MISSION_GOAL && !prev.bonusClaimedForCurrentMission;
+    const nextPushups = exercise === 'pushups' ? prev.pushups + actualAdded : prev.pushups;
+    const nextPullups = exercise === 'pullups' ? prev.pullups + actualAdded : prev.pullups;
+    const nextTotalReps = nextPushups + nextPullups;
+    const justCompletedMission =
+      nextTotalReps >= TOTAL_MISSION_GOAL && !prev.bonusClaimedForCurrentMission;
 
-      const todayKey = getTodayKey();
-      const prevDay = prev.physicalHistory[todayKey] ?? { reps: 0, completedMission: false };
+    const todayKey = getTodayKey();
+    const prevDay = prev.physicalHistory[todayKey] ?? { reps: 0, completedMission: false };
 
-      const nextState: EvolutionState = {
-        ...prev,
-        pushups: nextPushups,
-        pullups: nextPullups,
-        bonusClaimedForCurrentMission:
-          prev.bonusClaimedForCurrentMission || justCompletedMission,
-        completedMissions: justCompletedMission
-          ? prev.completedMissions + 1
-          : prev.completedMissions,
-        totalLifetimeReps: prev.totalLifetimeReps + actualAdded,
-        sessionSets: [
-          ...prev.sessionSets.slice(-23),
-          {
-            id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-            exercise,
-            amount: actualAdded,
-            timestamp: Date.now(),
-          },
-        ],
-        physicalHistory: {
-          ...prev.physicalHistory,
-          [todayKey]: {
-            reps: prevDay.reps + actualAdded,
-            completedMission: prevDay.completedMission || justCompletedMission,
-          },
+    const nextState: EvolutionState = {
+      ...prev,
+      pushups: nextPushups,
+      pullups: nextPullups,
+      bonusClaimedForCurrentMission:
+        prev.bonusClaimedForCurrentMission || justCompletedMission,
+      completedMissions: justCompletedMission
+        ? prev.completedMissions + 1
+        : prev.completedMissions,
+      totalLifetimeReps: prev.totalLifetimeReps + actualAdded,
+      sessionSets: [
+        ...prev.sessionSets.slice(-23),
+        {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          exercise,
+          amount: actualAdded,
+          timestamp: Date.now(),
         },
-      };
+      ],
+      physicalHistory: {
+        ...prev.physicalHistory,
+        [todayKey]: {
+          reps: prevDay.reps + actualAdded,
+          completedMission: prevDay.completedMission || justCompletedMission,
+        },
+      },
+    };
 
-      const nextXp = computeTotalXp(nextState);
-      const nextLevel = getLevelForXp(nextXp).current;
-      const leveledUp = nextLevel.level > prevLevel.level;
+    const nextXp = computeTotalXp(nextState);
+    const nextLevel = getLevelForXp(nextXp).current;
+    const leveledUp = nextLevel.level > prevLevel.level;
 
-      stateRef.current = nextState;
-      setState(nextState);
+    stateRef.current = nextState;
+    setState(nextState);
 
-      if (justCompletedMission) {
-        setLeveledUpInfo(leveledUp ? nextLevel : null);
-        setMissionModalOpen(true);
-        playMissionCompleteSound(prev.soundEnabled);
-        if (leveledUp) {
-          window.setTimeout(() => playLevelUpSound(prev.soundEnabled), 460);
-        }
-      } else if (leveledUp) {
-        playLevelUpSound(prev.soundEnabled);
-        showToast('Evolução de nível', `Nível ${nextLevel.code} · ${nextLevel.title}`, true);
-      } else if (actualAdded >= 5) {
-        playXpSound(prev.soundEnabled);
-      } else {
-        playRepSound(prev.soundEnabled);
+    if (justCompletedMission) {
+      setLeveledUpInfo(leveledUp ? nextLevel : null);
+      setMissionModalOpen(true);
+      playMissionCompleteSound(prev.soundEnabled);
+      if (leveledUp) {
+        window.setTimeout(() => playLevelUpSound(prev.soundEnabled), 420);
       }
-    },
-    [showToast]
-  );
+    } else if (leveledUp) {
+      playLevelUpSound(prev.soundEnabled);
+      setLevelUpModalLevel(nextLevel);
+    } else if (actualAdded >= 5) {
+      playXpSound(prev.soundEnabled);
+    } else {
+      playRepSound(prev.soundEnabled);
+    }
+  }, []);
 
   const handleRemoveRep = useCallback((exercise: ExerciseId) => {
     unlockAudio();
     const prev = stateRef.current;
     if (prev[exercise] <= 0) return;
 
+    playClickSound(prev.soundEnabled);
     const nextPushups = exercise === 'pushups' ? prev.pushups - 1 : prev.pushups;
     const nextPullups = exercise === 'pullups' ? prev.pullups - 1 : prev.pullups;
     const droppedBelowGoal =
@@ -291,6 +314,7 @@ export default function App() {
   const handleRestartMission = useCallback(() => {
     unlockAudio();
     const prev = stateRef.current;
+    playClickSound(prev.soundEnabled);
     const sessionXp =
       prev.pushups +
       prev.pullups +
@@ -313,6 +337,7 @@ export default function App() {
   const handleFullReset = useCallback(() => {
     unlockAudio();
     const prev = stateRef.current;
+    playClickSound(prev.soundEnabled);
     const nextState: EvolutionState = {
       ...DEFAULT_STATE,
       soundEnabled: prev.soundEnabled,
@@ -321,6 +346,7 @@ export default function App() {
     setState(nextState);
     setMissionModalOpen(false);
     setLeveledUpInfo(null);
+    setLevelUpModalLevel(null);
   }, []);
 
   // ---------- PILLAR 02: MINDSET ----------
@@ -388,11 +414,8 @@ export default function App() {
         }),
         {
           playSound: (enabled) => {
-            if (allThreeDone) {
-              playMissionCompleteSound(enabled);
-            } else {
-              playMeditationCompleteSound(enabled);
-            }
+            if (allThreeDone) playMissionCompleteSound(enabled);
+            else playMeditationCompleteSound(enabled);
           },
           toastOnBonus: allThreeDone
             ? { title: 'MINDSET completo!', subtitle: '+30 XP sessão · +30 XP bônus diário' }
@@ -404,6 +427,7 @@ export default function App() {
   );
 
   const handleResetSessionTimer = useCallback((dateKey: string, sessionId: MeditationSessionId) => {
+    playClickSound(stateRef.current.soundEnabled);
     setState((prev) => {
       const day = prev.mindsetHistory[dateKey] ?? createEmptyMindsetDay(dateKey);
       if (day.sessions[sessionId].completed) return prev;
@@ -481,6 +505,7 @@ export default function App() {
 
   const handleUndoWater = useCallback((dateKey: string) => {
     unlockAudio();
+    playClickSound(stateRef.current.soundEnabled);
     setState((prev) => {
       const day = prev.hydrationHistory[dateKey];
       if (!day || day.entries.length === 0) return prev;
@@ -502,6 +527,7 @@ export default function App() {
   }, []);
 
   const handleUpdateHydrationGoal = useCallback((bottleMl: number, bottleCount: number) => {
+    playClickSound(stateRef.current.soundEnabled);
     const todayKey = getTodayKey();
     setState((prev) => {
       const existing =
@@ -564,6 +590,7 @@ export default function App() {
           playSound: (enabled) => {
             if (justHitGoal) playMissionCompleteSound(enabled);
             else if (!isChecked) playRepSound(enabled);
+            else playClickSound(enabled);
           },
           toastOnBonus: justHitGoal
             ? { title: '100 abordagens concluídas!', subtitle: '+50 XP adicionados' }
@@ -675,6 +702,7 @@ export default function App() {
   );
 
   const handleRemoveLastPresentation = useCallback((monthKey: string) => {
+    playClickSound(stateRef.current.soundEnabled);
     setState((prev) => {
       const month = prev.moneyMonths[monthKey];
       if (!month || month.presentations.length === 0) return prev;
@@ -694,6 +722,7 @@ export default function App() {
   }, []);
 
   const handleDeletePresentation = useCallback((monthKey: string, id: string) => {
+    playClickSound(stateRef.current.soundEnabled);
     setState((prev) => {
       const month = prev.moneyMonths[monthKey];
       if (!month) return prev;
@@ -766,6 +795,7 @@ export default function App() {
   );
 
   const handleCycleClosingStatus = useCallback((monthKey: string, id: string) => {
+    playClickSound(stateRef.current.soundEnabled);
     const order: PaymentStatus[] = ['pendente', 'parcial', 'recebido'];
     setState((prev) => {
       const month = prev.moneyMonths[monthKey];
@@ -788,6 +818,7 @@ export default function App() {
   }, []);
 
   const handleDeleteClosing = useCallback((monthKey: string, id: string) => {
+    playClickSound(stateRef.current.soundEnabled);
     setState((prev) => {
       const month = prev.moneyMonths[monthKey];
       if (!month) return prev;
@@ -807,6 +838,7 @@ export default function App() {
   }, []);
 
   const handleUpdateExchangeRates = useCallback((rates: ExchangeRates) => {
+    playClickSound(stateRef.current.soundEnabled);
     setState((prev) => {
       const nextState: EvolutionState = { ...prev, exchangeRates: rates };
       stateRef.current = nextState;
@@ -824,7 +856,7 @@ export default function App() {
   const hasHistory = xp.total > 0 || state.completedMissions > 0;
 
   return (
-    <div className="min-h-dvh bg-[#050706] text-[#F4F7F4] relative">
+    <div className="min-h-dvh bg-[#050706] text-[#F4F7F4] relative overflow-x-clip">
       {/* Splash Screen (Deep Black #050505 + Neon Red #FF2929) */}
       {showSplash && (
         <SplashScreen
@@ -833,36 +865,44 @@ export default function App() {
         />
       )}
 
-      {/* Subtle atmospheric background */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
+      {/* Ambient Depth Layer: Grid + Emerald Halos */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
         <div
-          className="absolute inset-0 evo-subtle-grid opacity-45"
+          className="absolute inset-0 evo-subtle-grid opacity-55"
           style={{
-            maskImage: 'radial-gradient(ellipse 80% 55% at 50% 0%, black, transparent 78%)',
-            WebkitMaskImage: 'radial-gradient(ellipse 80% 55% at 50% 0%, black, transparent 78%)',
+            maskImage: 'radial-gradient(ellipse 85% 65% at 50% 0%, black, transparent 82%)',
+            WebkitMaskImage: 'radial-gradient(ellipse 85% 65% at 50% 0%, black, transparent 82%)',
           }}
         />
         <div
-          className="absolute -top-32 left-1/2 h-[420px] w-[760px] -translate-x-1/2 rounded-full blur-[120px]"
+          className="absolute -top-36 left-1/2 h-[480px] w-[860px] -translate-x-1/2 rounded-full blur-[130px]"
           style={{
-            background: 'radial-gradient(circle, rgba(57, 255, 20, 0.09), transparent 70%)',
+            background:
+              'radial-gradient(circle, rgba(0, 255, 136, 0.14) 0%, rgba(16, 185, 129, 0.08) 45%, transparent 72%)',
+          }}
+        />
+        <div
+          className="absolute bottom-[-160px] right-[-120px] h-[440px] w-[440px] rounded-full blur-[120px]"
+          style={{
+            background: 'radial-gradient(circle, rgba(52, 211, 153, 0.1), transparent 70%)',
           }}
         />
       </div>
 
-      {/* Top Navigation Bar — Clean 3-zone contract */}
-      <header className="sticky top-0 z-30 border-b border-[#26332A]/80 bg-[#050706]/90 backdrop-blur-md">
+      {/* 60fps Floating Luminous Emerald Particles */}
+      <ParticleBackground />
+
+      {/* Top Navigation Bar — Liquid Glass */}
+      <header className="glass-nav sticky top-0 z-30 border-b">
         <div className="mx-auto flex h-14 sm:h-16 max-w-6xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
-          {/* Zone 1: Single-element brand wordmark */}
           <button
             type="button"
             onClick={() => handleNavigate('overview')}
-            className="font-display text-lg sm:text-xl font-extrabold tracking-[0.16em] text-[#F4F7F4] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#39FF14]"
+            className="font-display text-lg sm:text-xl font-extrabold tracking-[0.16em] text-[#F4F7F4] whitespace-nowrap shrink-0 hover:text-[#00FF88] transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#00FF88]"
           >
             EVOLUTION
           </button>
 
-          {/* Zone 2: Desktop single-line navigation links */}
           <nav
             aria-label="Navegação principal"
             className="hidden md:flex items-center gap-6 text-sm font-medium"
@@ -876,8 +916,8 @@ export default function App() {
                   onClick={() => handleNavigate(item.id)}
                   className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${
                     isActive
-                      ? 'border-[#39FF14] text-[#F4F7F4] font-semibold'
-                      : 'border-transparent text-[#9AA69D] hover:text-[#F4F7F4]'
+                      ? 'border-[#00FF88] text-[#00FF88] font-semibold'
+                      : 'border-transparent text-[#A3B3A9] hover:text-[#F4F7F4]'
                   }`}
                 >
                   {item.label}
@@ -886,16 +926,15 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: Sound toggle */}
           <button
             type="button"
             onClick={handleToggleSound}
             aria-pressed={state.soundEnabled}
             aria-label={state.soundEnabled ? 'Desativar sons' : 'Ativar sons'}
-            className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-2 rounded-xl border px-3 sm:px-3.5 text-xs font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#39FF14] shrink-0 whitespace-nowrap ${
+            className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-2 rounded-xl px-3 sm:px-3.5 text-xs font-semibold shrink-0 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00FF88] ${
               state.soundEnabled
-                ? 'border-[#12B76A]/50 bg-[#101612] text-[#39FF14] hover:border-[#39FF14]'
-                : 'border-[#26332A] bg-[#101612] text-[#9AA69D] hover:text-[#F4F7F4]'
+                ? 'btn-glow-secondary text-[#00FF88] border-[#00FF88]/45'
+                : 'btn-glow-icon text-[#A3B3A9]'
             }`}
           >
             {state.soundEnabled ? (
@@ -926,8 +965,8 @@ export default function App() {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
                 <div className="lg:col-span-7 flex flex-col justify-between">
                   <div>
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#9AA69D]">
-                      <span className="text-[#12B76A] font-semibold">Pilar 01 · PHYSICAL</span>
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#A3B3A9]">
+                      <span className="text-[#34D399] font-semibold">Pilar 01 · PHYSICAL</span>
                       <span aria-hidden="true">·</span>
                       <span className="font-mono-num">Fase 01</span>
                       <span aria-hidden="true">·</span>
@@ -938,7 +977,7 @@ export default function App() {
                       Disciplina é evolução.
                     </h1>
 
-                    <p className="mt-4 max-w-xl text-base sm:text-[17px] leading-relaxed text-[#9AA69D]">
+                    <p className="mt-4 max-w-xl text-base sm:text-[17px] leading-relaxed text-[#A3B3A9]">
                       Uma missão. Dois exercícios. Um objetivo. Complete{' '}
                       <span className="font-mono-num font-semibold text-[#F4F7F4]">
                         {TOTAL_MISSION_GOAL} repetições
@@ -947,58 +986,57 @@ export default function App() {
                     </p>
                   </div>
 
-                  <div className="mt-8 rounded-2xl border border-[#26332A] bg-[#101612] p-5">
+                  <div className="glass-panel mt-8 rounded-2xl p-5">
                     <div className="flex items-center justify-between gap-4">
                       <div>
-                        <p className="text-xs text-[#9AA69D]">Nível geral</p>
+                        <p className="text-xs text-[#A3B3A9]">Nível geral</p>
                         <p className="mt-1 font-display text-xl font-bold text-[#F4F7F4]">
                           Nível {levelProgress.current.code}{' '}
-                          <span className="font-sans font-normal text-[#26332A]">·</span>{' '}
-                          <span className="text-[#39FF14]">{levelProgress.current.title}</span>
+                          <span className="font-sans font-normal text-[#34D399]/35">·</span>{' '}
+                          <span className="text-[#00FF88]">{levelProgress.current.title}</span>
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-xs text-[#9AA69D]">XP total</p>
+                        <p className="text-xs text-[#A3B3A9]">XP total</p>
                         <p className="mt-1 font-mono-num text-xl font-bold text-[#F4F7F4]">
                           {formatNumber(xp.total)}{' '}
-                          <span className="text-xs font-medium text-[#9AA69D]">XP</span>
+                          <span className="text-xs font-medium text-[#A3B3A9]">XP</span>
                         </p>
                       </div>
                     </div>
 
-                    <div className="mt-4">
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-[#151D17]">
-                        <div
-                          className="h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
-                          style={{
-                            background: 'linear-gradient(90deg, #12B76A 0%, #39FF14 100%)',
-                            transform: `scaleX(${levelProgress.progressPercent / 100})`,
-                          }}
-                        />
-                      </div>
-                      <div className="mt-2 flex items-center justify-between gap-2 text-xs text-[#9AA69D]">
-                        {levelProgress.next ? (
-                          <>
-                            <span>
-                              Próximo: Nível {levelProgress.next.code} · {levelProgress.next.title}
-                            </span>
-                            <span className="font-mono-num">
-                              Faltam {formatNumber(levelProgress.xpNeededForNext ?? 0)} XP
-                            </span>
-                          </>
-                        ) : (
-                          <>
-                            <span>Nível máximo alcançado</span>
-                            <span className="font-mono-num text-[#39FF14]">Elite</span>
-                          </>
-                        )}
-                      </div>
+                    <div className="evo-progress-track mt-4 h-2 w-full overflow-hidden rounded-full">
+                      <div
+                        className="h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] evo-neon-bar-glow"
+                        style={{
+                          background:
+                            'linear-gradient(90deg, #10B981 0%, #34D399 50%, #00FF88 100%)',
+                          transform: `scaleX(${levelProgress.progressPercent / 100})`,
+                        }}
+                      />
+                    </div>
+                    <div className="mt-2 flex items-center justify-between gap-2 text-xs text-[#A3B3A9]">
+                      {levelProgress.next ? (
+                        <>
+                          <span>
+                            Próximo: Nível {levelProgress.next.code} · {levelProgress.next.title}
+                          </span>
+                          <span className="font-mono-num">
+                            Faltam {formatNumber(levelProgress.xpNeededForNext ?? 0)} XP
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Nível máximo alcançado</span>
+                          <span className="font-mono-num text-[#00FF88]">Elite</span>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>
 
-                <div className="lg:col-span-5 flex flex-col items-center justify-center rounded-2xl border border-[#26332A] bg-[#101612] p-6 sm:p-8 text-center">
-                  <p className="text-xs font-medium text-[#9AA69D]">Conclusão da missão</p>
+                <div className="glass-panel-strong lg:col-span-5 flex flex-col items-center justify-center rounded-2xl p-6 sm:p-8 text-center">
+                  <p className="text-xs font-medium text-[#A3B3A9]">Conclusão da missão</p>
                   <div className="my-5">
                     <ProgressRing
                       percent={totalPercent}
@@ -1007,51 +1045,52 @@ export default function App() {
                       size={196}
                     />
                   </div>
-                  <p className="text-xs text-[#9AA69D]">
+                  <p className="text-xs text-[#A3B3A9]">
                     Recompensa da missão:{' '}
                     <span className="font-mono-num font-semibold text-[#F4F7F4]">
                       {TOTAL_MISSION_GOAL + MISSION_COMPLETION_BONUS_XP} XP
                     </span>
                   </p>
-                  <p className="mt-1 text-[11px] font-mono-num text-[#9AA69D]/80">
+                  <p className="mt-1 text-[11px] font-mono-num text-[#A3B3A9]/80">
                     {TOTAL_MISSION_GOAL} XP repetições + {MISSION_COMPLETION_BONUS_XP} XP bônus
                   </p>
                 </div>
               </div>
 
-              {/* 4-column summary KPI strip */}
               <div className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                <div className="rounded-2xl border border-[#26332A] bg-[#101612] p-4 sm:p-5">
-                  <p className="text-xs text-[#9AA69D]">Total realizado</p>
+                <div className="glass-info rounded-2xl p-4 sm:p-5">
+                  <p className="text-xs text-[#A3B3A9]">Total realizado</p>
                   <p className="mt-2 font-mono-num text-2xl sm:text-[26px] font-bold text-[#F4F7F4]">
                     {totalReps}
-                    <span className="text-sm font-medium text-[#9AA69D]"> / {TOTAL_MISSION_GOAL}</span>
+                    <span className="text-sm font-medium text-[#A3B3A9]">
+                      {' '}
+                      / {TOTAL_MISSION_GOAL}
+                    </span>
                   </p>
                 </div>
-                <div className="rounded-2xl border border-[#26332A] bg-[#101612] p-4 sm:p-5">
-                  <p className="text-xs text-[#9AA69D]">Flexões</p>
+                <div className="glass-info rounded-2xl p-4 sm:p-5">
+                  <p className="text-xs text-[#A3B3A9]">Flexões</p>
                   <p className="mt-2 font-mono-num text-2xl sm:text-[26px] font-bold text-[#F4F7F4]">
                     {state.pushups}
-                    <span className="text-sm font-medium text-[#9AA69D]"> / {EXERCISE_GOAL}</span>
+                    <span className="text-sm font-medium text-[#A3B3A9]"> / {EXERCISE_GOAL}</span>
                   </p>
                 </div>
-                <div className="rounded-2xl border border-[#26332A] bg-[#101612] p-4 sm:p-5">
-                  <p className="text-xs text-[#9AA69D]">Barras</p>
+                <div className="glass-info rounded-2xl p-4 sm:p-5">
+                  <p className="text-xs text-[#A3B3A9]">Barras</p>
                   <p className="mt-2 font-mono-num text-2xl sm:text-[26px] font-bold text-[#F4F7F4]">
                     {state.pullups}
-                    <span className="text-sm font-medium text-[#9AA69D]"> / {EXERCISE_GOAL}</span>
+                    <span className="text-sm font-medium text-[#A3B3A9]"> / {EXERCISE_GOAL}</span>
                   </p>
                 </div>
-                <div className="rounded-2xl border border-[#26332A] bg-[#101612] p-4 sm:p-5">
-                  <p className="text-xs text-[#9AA69D]">Missões concluídas</p>
-                  <p className="mt-2 font-mono-num text-2xl sm:text-[26px] font-bold text-[#39FF14]">
+                <div className="glass-info rounded-2xl p-4 sm:p-5">
+                  <p className="text-xs text-[#A3B3A9]">Missões concluídas</p>
+                  <p className="mt-2 font-mono-num text-2xl sm:text-[26px] font-bold text-[#00FF88]">
                     {state.completedMissions}
                   </p>
                 </div>
               </div>
             </section>
 
-            {/* Checklist Exercises */}
             <section aria-labelledby="checklist-heading">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div>
@@ -1061,7 +1100,7 @@ export default function App() {
                   >
                     Checklist da missão
                   </h2>
-                  <p className="mt-1 text-sm text-[#9AA69D]">
+                  <p className="mt-1 text-sm text-[#A3B3A9]">
                     Registre cada repetição no seu ritmo. Cada repetição vale +1 XP.
                   </p>
                 </div>
@@ -1070,8 +1109,11 @@ export default function App() {
                   {isMissionComplete && (
                     <button
                       type="button"
-                      onClick={() => setMissionModalOpen(true)}
-                      className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-[#39FF14] px-4 text-xs sm:text-sm font-bold text-[#050706] transition-all hover:bg-[#52FF2E] evo-neon-glow active:scale-[0.98] whitespace-nowrap"
+                      onClick={() => {
+                        playClickSound(state.soundEnabled);
+                        setMissionModalOpen(true);
+                      }}
+                      className="btn-glow-primary min-h-[44px] inline-flex items-center gap-2 rounded-xl px-4 text-xs sm:text-sm font-bold whitespace-nowrap"
                     >
                       <Trophy className="h-4 w-4" aria-hidden="true" />
                       <span>Ver conquista</span>
@@ -1079,8 +1121,11 @@ export default function App() {
                   )}
                   <button
                     type="button"
-                    onClick={() => setResetModalOpen(true)}
-                    className="min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-[#26332A] bg-[#101612] px-4 text-xs sm:text-sm font-semibold text-[#9AA69D] transition-colors hover:border-[#9AA69D]/60 hover:text-[#F4F7F4] whitespace-nowrap"
+                    onClick={() => {
+                      playClickSound(state.soundEnabled);
+                      setResetModalOpen(true);
+                    }}
+                    className="btn-glow-secondary min-h-[44px] inline-flex items-center gap-2 rounded-xl px-4 text-xs sm:text-sm font-semibold text-[#A3B3A9] whitespace-nowrap"
                   >
                     <RotateCcw className="h-4 w-4" aria-hidden="true" />
                     <span>Reiniciar missão</span>
@@ -1111,7 +1156,7 @@ export default function App() {
                 />
               </div>
 
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-[#26332A]/70 pt-4 text-xs text-[#9AA69D]">
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-[#34D399]/18 pt-4 text-xs text-[#A3B3A9]">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span>Cada flexão: +1 XP</span>
                   <span aria-hidden="true">·</span>
@@ -1119,7 +1164,7 @@ export default function App() {
                   <span aria-hidden="true">·</span>
                   <span>Conclusão das 100 repetições: +30 XP bônus</span>
                 </div>
-                <div className="font-mono-num text-[#F4F7F4]/85">
+                <div className="font-mono-num text-[#F4F7F4]/90">
                   Total histórico: {formatNumber(state.totalLifetimeReps)} reps
                 </div>
               </div>
@@ -1155,6 +1200,7 @@ export default function App() {
             moneyMonths={state.moneyMonths}
             exchangeRates={state.exchangeRates}
             totalMoneyXp={xp.money}
+            soundEnabled={state.soundEnabled}
             onToggleApproach={handleToggleApproach}
             onQuickAddApproaches={handleQuickAddApproaches}
             onAddPresentation={handleAddPresentation}
@@ -1169,8 +1215,8 @@ export default function App() {
       </main>
 
       {/* Footer */}
-      <footer className="relative z-10 border-t border-[#26332A]/70 pt-8 pb-24 md:pb-8">
-        <div className="mx-auto flex max-w-6xl flex-col sm:flex-row items-center justify-between gap-4 px-4 sm:px-6 lg:px-8 text-xs text-[#9AA69D]">
+      <footer className="relative z-10 border-t border-[#34D399]/18 pt-8 pb-24 md:pb-8">
+        <div className="mx-auto flex max-w-6xl flex-col sm:flex-row items-center justify-between gap-4 px-4 sm:px-6 lg:px-8 text-xs text-[#A3B3A9]">
           <p>
             <span className="font-display font-bold tracking-[0.14em] text-[#F4F7F4]">
               EVOLUTION
@@ -1179,18 +1225,21 @@ export default function App() {
           </p>
           <button
             type="button"
-            onClick={() => setShowSplash(true)}
-            className="min-h-[40px] px-2 text-xs font-medium text-[#9AA69D] underline-offset-4 hover:text-[#F4F7F4] hover:underline transition-colors focus-visible:outline-2 focus-visible:outline-[#39FF14]"
+            onClick={() => {
+              playClickSound(state.soundEnabled);
+              setShowSplash(true);
+            }}
+            className="min-h-[40px] px-2 text-xs font-medium text-[#A3B3A9] underline-offset-4 hover:text-[#00FF88] hover:underline transition-colors focus-visible:outline-2 focus-visible:outline-[#00FF88]"
           >
             Rever abertura
           </button>
         </div>
       </footer>
 
-      {/* Mobile Bottom Tab Bar (Thumb Zone) */}
+      {/* Mobile Bottom Tab Bar — Liquid Glass */}
       <nav
         aria-label="Navegação móvel"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[#26332A] bg-[#050706]/95 backdrop-blur-md"
+        className="glass-nav-bottom md:hidden fixed bottom-0 left-0 right-0 z-30"
       >
         <div className="grid grid-cols-5 h-16">
           {NAV_ITEMS.map((item) => {
@@ -1211,7 +1260,7 @@ export default function App() {
                 type="button"
                 onClick={() => handleNavigate(item.id)}
                 className={`flex flex-col items-center justify-center gap-1 min-h-[44px] transition-colors ${
-                  isActive ? 'text-[#39FF14]' : 'text-[#9AA69D]'
+                  isActive ? 'text-[#00FF88]' : 'text-[#A3B3A9]'
                 }`}
               >
                 <Icon className="h-5 w-5" aria-hidden="true" />
@@ -1222,21 +1271,32 @@ export default function App() {
         </div>
       </nav>
 
-      {/* Reward / Level-up Toast */}
+      {/* Reward Floating Toast — Liquid Glass */}
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 md:bottom-6 left-1/2 z-40 flex items-center gap-3 rounded-2xl border border-[#39FF14]/50 bg-[#101612] px-5 py-3.5 text-sm shadow-2xl animate-evo-toast-in evo-neon-glow max-w-[92vw]"
+          className="glass-modal fixed bottom-20 md:bottom-6 left-1/2 z-40 flex items-center gap-3 rounded-2xl px-5 py-3.5 text-sm animate-evo-toast-in max-w-[92vw]"
         >
-          <ArrowUpRight className="h-5 w-5 text-[#39FF14] shrink-0" aria-hidden="true" />
+          <ArrowUpRight className="h-5 w-5 text-[#00FF88] shrink-0" aria-hidden="true" />
           <div className="truncate">
-            <span className="font-semibold text-[#39FF14]">{toast.title}</span>
-            <span className="mx-2 text-[#26332A]" aria-hidden="true">·</span>
+            <span className="font-semibold text-[#00FF88]">{toast.title}</span>
+            <span className="mx-2 text-[#34D399]/40" aria-hidden="true">
+              ·
+            </span>
             <span className="font-semibold text-[#F4F7F4]">{toast.subtitle}</span>
           </div>
         </div>
       )}
+
+      {/* Celebratory Level-Up Modal (automatic across all 4 pillars) */}
+      <LevelUpModal
+        level={levelUpModalLevel}
+        xp={xp}
+        nextLevel={levelProgress.next}
+        xpNeededForNext={levelProgress.xpNeededForNext}
+        onClose={() => setLevelUpModalLevel(null)}
+      />
 
       {/* Mission Complete Celebration Modal (Physical) */}
       <MissionCompleteModal

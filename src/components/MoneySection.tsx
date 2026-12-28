@@ -1,11 +1,6 @@
-import {
-  Check,
-  Minus,
-  Plus,
-  SlidersHorizontal,
-  Trash2,
-} from 'lucide-react';
+import { Check, Minus, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { playErrorSound } from '../lib/audio';
 import {
   type ClosingEntry,
   convertToBrl,
@@ -36,6 +31,7 @@ interface MoneySectionProps {
   moneyMonths: Record<string, MoneyMonthRecord>;
   exchangeRates: ExchangeRates;
   totalMoneyXp: number;
+  soundEnabled: boolean;
   onToggleApproach: (monthKey: string, num: number) => void;
   onQuickAddApproaches: (monthKey: string, amount: number) => void;
   onAddPresentation: (monthKey: string, note: string) => void;
@@ -59,6 +55,7 @@ export function MoneySection({
   moneyMonths,
   exchangeRates,
   totalMoneyXp,
+  soundEnabled,
   onToggleApproach,
   onQuickAddApproaches,
   onAddPresentation,
@@ -83,7 +80,6 @@ export function MoneySection({
 
   const [presentationNote, setPresentationNote] = useState('');
 
-  // Closing form state
   const [client, setClient] = useState('');
   const [service, setService] = useState('');
   const [amountInput, setAmountInput] = useState('');
@@ -96,7 +92,10 @@ export function MoneySection({
     e.preventDefault();
     const usd = parseFloat(draftUsd.replace(',', '.'));
     const eur = parseFloat(draftEur.replace(',', '.'));
-    if (!Number.isFinite(usd) || usd <= 0 || !Number.isFinite(eur) || eur <= 0) return;
+    if (!Number.isFinite(usd) || usd <= 0 || !Number.isFinite(eur) || eur <= 0) {
+      playErrorSound(soundEnabled);
+      return;
+    }
     onUpdateExchangeRates({ USD: usd, EUR: eur });
     setShowRatesEditor(false);
   };
@@ -111,14 +110,17 @@ export function MoneySection({
     e.preventDefault();
     const parsedAmount = parseFloat(amountInput.replace(',', '.'));
     if (!client.trim()) {
+      playErrorSound(soundEnabled);
       setFormError('Informe o nome do cliente ou empresa.');
       return;
     }
     if (!service.trim()) {
+      playErrorSound(soundEnabled);
       setFormError('Informe o serviço ou produto vendido.');
       return;
     }
     if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      playErrorSound(soundEnabled);
       setFormError('Informe um valor válido maior que zero.');
       return;
     }
@@ -136,19 +138,11 @@ export function MoneySection({
     setAmountInput('');
   };
 
-  // Monthly 12-month chart data
   const yearMonths = MONTH_NAMES_PT.map((name, idx) => {
     const key = getMonthKeyForYearMonth(selectedYear, idx);
     const rec = moneyMonths[key] ?? createEmptyMoneyMonth(key);
     const fin = getMonthFinancials(rec, exchangeRates);
-    return {
-      idx,
-      key,
-      name,
-      short: MONTH_SHORT_PT[idx],
-      rec,
-      fin,
-    };
+    return { idx, key, name, short: MONTH_SHORT_PT[idx], rec, fin };
   });
 
   const maxChartRevenue = Math.max(
@@ -174,8 +168,8 @@ export function MoneySection({
     <div className="space-y-12">
       {/* Header & Financial Tracker */}
       <section className="pt-2">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#9AA69D]">
-          <span className="font-semibold text-[#12B76A]">Pilar 04</span>
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#A3B3A9]">
+          <span className="font-semibold text-[#34D399]">Pilar 04</span>
           <span aria-hidden="true">·</span>
           <span className="font-mono-num">FINANCIAL TRACKER</span>
         </div>
@@ -185,7 +179,7 @@ export function MoneySection({
             <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] font-extrabold leading-[1.05] tracking-tight text-[#F4F7F4]">
               MONEY DASHBOARD
             </h1>
-            <p className="mt-2.5 text-base sm:text-[17px] text-[#9AA69D]">
+            <p className="mt-2.5 text-base sm:text-[17px] text-[#A3B3A9]">
               Build your wealth. Master your discipline.
             </p>
           </div>
@@ -195,7 +189,7 @@ export function MoneySection({
               aria-label="Selecionar mês"
               value={selectedMonthIndex}
               onChange={(e) => setSelectedMonthIndex(Number(e.target.value))}
-              className="min-h-[44px] rounded-xl border border-[#26332A] bg-[#101612] px-3.5 text-xs sm:text-sm font-semibold text-[#F4F7F4] focus:border-[#39FF14] focus:outline-none"
+              className="glass-input min-h-[44px] rounded-xl px-3.5 text-xs sm:text-sm font-semibold"
             >
               {MONTH_NAMES_PT.map((name, idx) => (
                 <option key={name} value={idx}>
@@ -208,7 +202,7 @@ export function MoneySection({
               aria-label="Selecionar ano"
               value={selectedYear}
               onChange={(e) => setSelectedYear(Number(e.target.value))}
-              className="min-h-[44px] rounded-xl border border-[#26332A] bg-[#101612] px-3.5 text-xs sm:text-sm font-mono-num font-semibold text-[#F4F7F4] focus:border-[#39FF14] focus:outline-none"
+              className="glass-input min-h-[44px] rounded-xl px-3.5 text-xs sm:text-sm font-mono-num font-semibold"
             >
               {[currentYear - 1, currentYear, currentYear + 1].map((y) => (
                 <option key={y} value={y}>
@@ -224,7 +218,7 @@ export function MoneySection({
                 setDraftEur(String(exchangeRates.EUR));
                 setShowRatesEditor((v) => !v);
               }}
-              className="min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-[#26332A] bg-[#101612] px-3.5 text-xs font-semibold text-[#9AA69D] transition-colors hover:border-[#12B76A]/60 hover:text-[#F4F7F4] whitespace-nowrap"
+              className="btn-glow-secondary min-h-[44px] inline-flex items-center gap-2 rounded-xl px-3.5 text-xs font-semibold whitespace-nowrap"
             >
               <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
               <span>Cotações</span>
@@ -232,14 +226,13 @@ export function MoneySection({
           </div>
         </div>
 
-        {/* Editable Exchange Rates Drawer */}
         {showRatesEditor && (
           <form
             onSubmit={handleSaveRates}
-            className="mt-5 rounded-2xl border border-[#12B76A]/40 bg-[#151D17] p-5 grid grid-cols-1 sm:grid-cols-3 gap-4 items-end animate-evo-fade-up"
+            className="glass-panel-strong mt-5 rounded-2xl p-5 grid grid-cols-1 sm:grid-cols-3 gap-4 items-end animate-evo-fade-up"
           >
             <div>
-              <label htmlFor="rate-usd" className="block text-xs text-[#9AA69D] mb-1.5">
+              <label htmlFor="rate-usd" className="block text-xs text-[#A3B3A9] mb-1.5">
                 1 USD em BRL (R$)
               </label>
               <input
@@ -249,11 +242,11 @@ export function MoneySection({
                 min="0.01"
                 value={draftUsd}
                 onChange={(e) => setDraftUsd(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-[#26332A] bg-[#050706] px-3.5 text-sm font-mono-num text-[#F4F7F4] focus:border-[#39FF14] focus:outline-none"
+                className="glass-input w-full min-h-[44px] rounded-xl px-3.5 text-sm font-mono-num"
               />
             </div>
             <div>
-              <label htmlFor="rate-eur" className="block text-xs text-[#9AA69D] mb-1.5">
+              <label htmlFor="rate-eur" className="block text-xs text-[#A3B3A9] mb-1.5">
                 1 EUR em BRL (R$)
               </label>
               <input
@@ -263,20 +256,20 @@ export function MoneySection({
                 min="0.01"
                 value={draftEur}
                 onChange={(e) => setDraftEur(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-[#26332A] bg-[#050706] px-3.5 text-sm font-mono-num text-[#F4F7F4] focus:border-[#39FF14] focus:outline-none"
+                className="glass-input w-full min-h-[44px] rounded-xl px-3.5 text-sm font-mono-num"
               />
             </div>
             <div className="flex gap-2">
               <button
                 type="submit"
-                className="flex-1 min-h-[44px] rounded-xl bg-[#39FF14] px-4 text-sm font-bold text-[#050706] hover:bg-[#52FF2E]"
+                className="btn-glow-primary flex-1 min-h-[44px] rounded-xl px-4 text-sm font-bold"
               >
                 Salvar
               </button>
               <button
                 type="button"
                 onClick={() => setShowRatesEditor(false)}
-                className="min-h-[44px] rounded-xl border border-[#26332A] bg-[#101612] px-4 text-xs font-semibold text-[#9AA69D] hover:text-[#F4F7F4]"
+                className="btn-glow-secondary min-h-[44px] rounded-xl px-4 text-xs font-semibold text-[#A3B3A9]"
               >
                 Fechar
               </button>
@@ -285,17 +278,17 @@ export function MoneySection({
         )}
 
         {/* Monthly Revenue Goal Card */}
-        <div className="mt-6 rounded-2xl border border-[#26332A] bg-[#101612] p-5 sm:p-7">
+        <div className="glass-panel-strong mt-6 rounded-2xl p-5 sm:p-7">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
-              <p className="text-xs font-medium text-[#9AA69D]">
+              <p className="text-xs font-medium text-[#A3B3A9]">
                 Meta financeira mensal · {MONTH_NAMES_PT[selectedMonthIndex]} {selectedYear}
               </p>
               <p className="mt-1.5 font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#F4F7F4] font-mono-num">
                 {formatCurrency(monthRecord.goalBrl, 'BRL')}
               </p>
-              <p className="mt-1 text-sm text-[#9AA69D]">
-                <span className="font-mono-num font-semibold text-[#39FF14]">
+              <p className="mt-1 text-sm text-[#A3B3A9]">
+                <span className="font-mono-num font-semibold text-[#00FF88]">
                   {formatCurrency(stats.consolidatedBrl, 'BRL')}
                 </span>{' '}
                 conquistados (consolidado)
@@ -303,30 +296,33 @@ export function MoneySection({
             </div>
 
             <div className="text-left md:text-right">
-              <p className="font-mono-num text-2xl sm:text-3xl font-bold text-[#39FF14]">
+              <p
+                className="font-mono-num text-2xl sm:text-3xl font-bold text-[#00FF88]"
+                style={{ textShadow: '0 0 18px rgba(0, 255, 136, 0.35)' }}
+              >
                 {stats.rawGoalPercent}%
               </p>
-              <p className="text-xs text-[#9AA69D]">da meta mensal</p>
+              <p className="text-xs text-[#A3B3A9]">da meta mensal</p>
             </div>
           </div>
 
-          <div className="mt-5 h-3 w-full overflow-hidden rounded-full bg-[#151D17] ring-1 ring-[#26332A]/70">
+          <div className="evo-progress-track mt-5 h-3 w-full overflow-hidden rounded-full">
             <div
               className={`h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                 stats.goalPercent > 0 ? 'evo-neon-bar-glow' : ''
               }`}
               style={{
-                background: 'linear-gradient(90deg, #12B76A 0%, #39FF14 100%)',
+                background: 'linear-gradient(90deg, #10B981 0%, #34D399 48%, #00FF88 100%)',
                 transform: `scaleX(${stats.goalPercent / 100})`,
               }}
             />
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-[#9AA69D]">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-[#A3B3A9]">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono-num">
               <span>
                 Recebido:{' '}
-                <strong className="text-[#39FF14]">
+                <strong className="text-[#00FF88]">
                   {formatCurrency(stats.receivedBrl, 'BRL')}
                 </strong>
               </span>
@@ -338,7 +334,7 @@ export function MoneySection({
               </span>
               <span>
                 Pendente:{' '}
-                <strong className="text-[#9AA69D]">
+                <strong className="text-[#A3B3A9]">
                   {formatCurrency(stats.pendingBrl, 'BRL')}
                 </strong>
               </span>
@@ -352,27 +348,27 @@ export function MoneySection({
 
         {/* 3 Currency Revenue Cards */}
         <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-          <div className="rounded-2xl border border-[#26332A] bg-[#101612] p-5">
-            <div className="flex items-center justify-between text-xs text-[#9AA69D]">
-              <span className="font-mono-num font-bold text-[#12B76A]">BRL</span>
+          <div className="glass-info rounded-2xl p-5">
+            <div className="flex items-center justify-between text-xs text-[#A3B3A9]">
+              <span className="font-mono-num font-bold text-[#34D399]">BRL</span>
               <span>Receita</span>
             </div>
             <p className="mt-2 font-mono-num text-2xl sm:text-[26px] font-bold text-[#F4F7F4]">
               {formatCurrencyShort(stats.brl, 'BRL')}
             </p>
           </div>
-          <div className="rounded-2xl border border-[#26332A] bg-[#101612] p-5">
-            <div className="flex items-center justify-between text-xs text-[#9AA69D]">
-              <span className="font-mono-num font-bold text-[#12B76A]">USD</span>
+          <div className="glass-info rounded-2xl p-5">
+            <div className="flex items-center justify-between text-xs text-[#A3B3A9]">
+              <span className="font-mono-num font-bold text-[#34D399]">USD</span>
               <span>Receita</span>
             </div>
             <p className="mt-2 font-mono-num text-2xl sm:text-[26px] font-bold text-[#F4F7F4]">
               {formatCurrencyShort(stats.usd, 'USD')}
             </p>
           </div>
-          <div className="rounded-2xl border border-[#26332A] bg-[#101612] p-5">
-            <div className="flex items-center justify-between text-xs text-[#9AA69D]">
-              <span className="font-mono-num font-bold text-[#12B76A]">EUR</span>
+          <div className="glass-info rounded-2xl p-5">
+            <div className="flex items-center justify-between text-xs text-[#A3B3A9]">
+              <span className="font-mono-num font-bold text-[#34D399]">EUR</span>
               <span>Receita</span>
             </div>
             <p className="mt-2 font-mono-num text-2xl sm:text-[26px] font-bold text-[#F4F7F4]">
@@ -386,7 +382,7 @@ export function MoneySection({
       <section aria-labelledby="approaches-heading" className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-mono-num text-[#12B76A] font-semibold">
+            <p className="text-xs font-mono-num text-[#34D399] font-semibold">
               Etapa 01 · APPROACHES · +{MONEY_XP_APPROACHES} XP
             </p>
             <h2
@@ -395,7 +391,7 @@ export function MoneySection({
             >
               100 abordagens comerciais
             </h2>
-            <p className="mt-1 text-sm text-[#9AA69D]">
+            <p className="mt-1 text-sm text-[#A3B3A9]">
               Toque em cada número para marcar ou desmarcar individualmente.
             </p>
           </div>
@@ -405,7 +401,7 @@ export function MoneySection({
               type="button"
               onClick={() => onQuickAddApproaches(selectedMonthKey, 1)}
               disabled={stats.approachCount >= MONEY_APPROACHES_GOAL}
-              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-[#39FF14] px-4 text-xs sm:text-sm font-bold text-[#050706] hover:bg-[#52FF2E] disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+              className="btn-glow-primary min-h-[44px] inline-flex items-center gap-1.5 rounded-xl px-4 text-xs sm:text-sm font-bold disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               <span>+1</span>
@@ -414,7 +410,7 @@ export function MoneySection({
               type="button"
               onClick={() => onQuickAddApproaches(selectedMonthKey, 5)}
               disabled={stats.approachCount >= MONEY_APPROACHES_GOAL}
-              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-[#12B76A]/60 bg-[#151D17] px-4 text-xs sm:text-sm font-bold text-[#F4F7F4] hover:border-[#39FF14] hover:text-[#39FF14] disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+              className="btn-glow-secondary min-h-[44px] inline-flex items-center gap-1.5 rounded-xl px-4 text-xs sm:text-sm font-bold disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               <span>+5</span>
@@ -422,26 +418,25 @@ export function MoneySection({
           </div>
         </div>
 
-        <div className="rounded-2xl border border-[#26332A] bg-[#101612] p-5 sm:p-6">
+        <div className="glass-panel rounded-2xl p-5 sm:p-6">
           <div className="flex items-center justify-between gap-4 text-xs">
             <span className="font-semibold text-[#F4F7F4]">DAILY SALES ACTIVITY</span>
-            <span className="font-mono-num text-sm font-bold text-[#39FF14]">
+            <span className="font-mono-num text-sm font-bold text-[#00FF88]">
               {stats.approachCount}/{MONEY_APPROACHES_GOAL}{' '}
-              <span className="text-[#9AA69D] font-normal">({approachPercent}%)</span>
+              <span className="text-[#A3B3A9] font-normal">({approachPercent}%)</span>
             </span>
           </div>
 
-          <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#151D17]">
+          <div className="evo-progress-track mt-3 h-2 w-full overflow-hidden rounded-full">
             <div
               className="h-full w-full origin-left rounded-full transition-transform duration-300"
               style={{
-                background: 'linear-gradient(90deg, #12B76A 0%, #39FF14 100%)',
+                background: 'linear-gradient(90deg, #10B981 0%, #34D399 50%, #00FF88 100%)',
                 transform: `scaleX(${approachPercent / 100})`,
               }}
             />
           </div>
 
-          {/* Interactive 1–100 checklist grid */}
           <div className="mt-5 grid grid-cols-5 sm:grid-cols-10 gap-2">
             {APPROACH_NUMBERS.map((num) => {
               const checked = monthRecord.approaches.includes(num);
@@ -452,10 +447,10 @@ export function MoneySection({
                   onClick={() => onToggleApproach(selectedMonthKey, num)}
                   aria-pressed={checked}
                   aria-label={`Abordagem ${num} ${checked ? 'concluída' : 'pendente'}`}
-                  className={`min-h-[40px] sm:min-h-[42px] rounded-lg border font-mono-num text-xs font-semibold transition-all duration-150 active:scale-[0.95] focus-visible:outline-2 focus-visible:outline-[#39FF14] ${
+                  className={`min-h-[40px] sm:min-h-[42px] rounded-lg border font-mono-num text-xs font-semibold transition-all duration-150 active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-[#00FF88] ${
                     checked
-                      ? 'border-[#39FF14]/70 bg-[#39FF14] text-[#050706] font-bold'
-                      : 'border-[#26332A] bg-[#151D17] text-[#9AA69D] hover:border-[#12B76A]/60 hover:text-[#F4F7F4]'
+                      ? 'border-[#00FF88]/80 bg-[#00FF88] text-[#03120B] font-bold shadow-[0_0_12px_rgba(0,255,136,0.38)]'
+                      : 'border-[#34D399]/20 bg-[#0c1612]/65 text-[#A3B3A9] hover:border-[#00FF88]/60 hover:text-[#00FF88]'
                   }`}
                 >
                   {num}
@@ -470,7 +465,7 @@ export function MoneySection({
       <section aria-labelledby="presentations-heading" className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-mono-num text-[#12B76A] font-semibold">
+            <p className="text-xs font-mono-num text-[#34D399] font-semibold">
               Etapa 02 · PRESENTATIONS · +{MONEY_XP_PRESENTATIONS} XP
             </p>
             <h2
@@ -480,18 +475,18 @@ export function MoneySection({
               50 apresentações comerciais
             </h2>
           </div>
-          <span className="font-mono-num text-xs text-[#9AA69D]">
+          <span className="font-mono-num text-xs text-[#A3B3A9]">
             Faltam {Math.max(0, MONEY_PRESENTATIONS_GOAL - stats.presentationCount)} apresentações
           </span>
         </div>
 
-        <div className="rounded-2xl border border-[#26332A] bg-[#101612] p-5 sm:p-6 space-y-5">
+        <div className="glass-panel rounded-2xl p-5 sm:p-6 space-y-5">
           <div className="flex flex-wrap items-baseline justify-between gap-4">
             <div className="flex items-baseline gap-2">
               <span className="font-display text-5xl font-extrabold font-mono-num text-[#F4F7F4]">
                 {stats.presentationCount}
               </span>
-              <span className="font-mono-num text-xl text-[#9AA69D]">
+              <span className="font-mono-num text-xl text-[#A3B3A9]">
                 /{MONEY_PRESENTATIONS_GOAL}
               </span>
             </div>
@@ -500,7 +495,7 @@ export function MoneySection({
                 type="button"
                 onClick={() => onAddPresentation(selectedMonthKey, '')}
                 disabled={stats.presentationCount >= MONEY_PRESENTATIONS_GOAL}
-                className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-[#39FF14] px-4 text-xs sm:text-sm font-bold text-[#050706] hover:bg-[#52FF2E] disabled:opacity-40"
+                className="btn-glow-primary min-h-[44px] inline-flex items-center gap-1.5 rounded-xl px-4 text-xs sm:text-sm font-bold disabled:opacity-40"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 <span>Registrar apresentação</span>
@@ -510,18 +505,18 @@ export function MoneySection({
                 onClick={() => onRemoveLastPresentation(selectedMonthKey)}
                 disabled={stats.presentationCount <= 0}
                 aria-label="Remover última apresentação"
-                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-[#26332A] bg-[#151D17] text-[#9AA69D] hover:text-[#F4F7F4] disabled:opacity-35"
+                className="btn-glow-icon min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#A3B3A9] disabled:opacity-35"
               >
                 <Minus className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
           </div>
 
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#151D17]">
+          <div className="evo-progress-track h-2.5 w-full overflow-hidden rounded-full">
             <div
               className="h-full w-full origin-left rounded-full transition-transform duration-300"
               style={{
-                background: 'linear-gradient(90deg, #12B76A 0%, #39FF14 100%)',
+                background: 'linear-gradient(90deg, #10B981 0%, #34D399 50%, #00FF88 100%)',
                 transform: `scaleX(${presentationPercent / 100})`,
               }}
             />
@@ -533,33 +528,33 @@ export function MoneySection({
               value={presentationNote}
               onChange={(e) => setPresentationNote(e.target.value)}
               placeholder="Cliente ou observação opcional (ex.: Empresa X)"
-              className="flex-1 min-h-[44px] rounded-xl border border-[#26332A] bg-[#050706] px-3.5 text-sm text-[#F4F7F4] placeholder:text-[#9AA69D]/60 focus:border-[#39FF14] focus:outline-none"
+              className="glass-input flex-1 min-h-[44px] rounded-xl px-3.5 text-sm placeholder:text-[#A3B3A9]/60"
             />
             <button
               type="submit"
               disabled={stats.presentationCount >= MONEY_PRESENTATIONS_GOAL}
-              className="min-h-[44px] rounded-xl border border-[#12B76A]/60 bg-[#151D17] px-4 text-xs sm:text-sm font-bold text-[#F4F7F4] hover:border-[#39FF14] hover:text-[#39FF14] disabled:opacity-40 whitespace-nowrap"
+              className="btn-glow-secondary min-h-[44px] rounded-xl px-4 text-xs sm:text-sm font-bold disabled:opacity-40 whitespace-nowrap"
             >
               Salvar no histórico
             </button>
           </form>
 
           {monthRecord.presentations.length > 0 && (
-            <div className="divide-y divide-[#26332A]/70 border-t border-[#26332A]/70 max-h-56 overflow-y-auto">
+            <div className="divide-y divide-[#34D399]/16 border-t border-[#34D399]/18 max-h-56 overflow-y-auto">
               {[...monthRecord.presentations].reverse().map((p) => (
                 <div
                   key={p.id}
                   className="flex items-center justify-between gap-3 py-2.5 text-xs"
                 >
                   <div className="min-w-0 truncate">
-                    <span className="font-mono-num text-[#9AA69D] mr-2.5">{p.date}</span>
+                    <span className="font-mono-num text-[#A3B3A9] mr-2.5">{p.date}</span>
                     <span className="text-[#F4F7F4]">{p.note || 'Apresentação comercial'}</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => onDeletePresentation(selectedMonthKey, p.id)}
                     aria-label="Excluir apresentação"
-                    className="p-2 text-[#9AA69D]/60 hover:text-[#FF6B6B] shrink-0"
+                    className="p-2 text-[#A3B3A9]/60 hover:text-[#FF6B6B] shrink-0"
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -574,7 +569,7 @@ export function MoneySection({
       <section aria-labelledby="closings-heading" className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-mono-num text-[#12B76A] font-semibold">
+            <p className="text-xs font-mono-num text-[#34D399] font-semibold">
               Etapa 03 · CLOSINGS · +{MONEY_XP_CLOSINGS} XP
             </p>
             <h2
@@ -584,18 +579,18 @@ export function MoneySection({
               50 fechamentos
             </h2>
           </div>
-          <span className="font-mono-num text-sm font-bold text-[#39FF14]">
+          <span className="font-mono-num text-sm font-bold text-[#00FF88]">
             {stats.closingCount}/{MONEY_CLOSINGS_GOAL}{' '}
-            <span className="text-xs font-normal text-[#9AA69D]">({closingPercent}%)</span>
+            <span className="text-xs font-normal text-[#A3B3A9]">({closingPercent}%)</span>
           </span>
         </div>
 
-        <div className="rounded-2xl border border-[#26332A] bg-[#101612] p-5 sm:p-6 space-y-6">
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#151D17]">
+        <div className="glass-panel rounded-2xl p-5 sm:p-6 space-y-6">
+          <div className="evo-progress-track h-2.5 w-full overflow-hidden rounded-full">
             <div
               className="h-full w-full origin-left rounded-full transition-transform duration-300"
               style={{
-                background: 'linear-gradient(90deg, #12B76A 0%, #39FF14 100%)',
+                background: 'linear-gradient(90deg, #10B981 0%, #34D399 50%, #00FF88 100%)',
                 transform: `scaleX(${closingPercent / 100})`,
               }}
             />
@@ -605,7 +600,7 @@ export function MoneySection({
             <p className="text-sm font-semibold text-[#F4F7F4]">Registrar venda fechada</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
               <div>
-                <label htmlFor="closing-client" className="block text-xs text-[#9AA69D] mb-1">
+                <label htmlFor="closing-client" className="block text-xs text-[#A3B3A9] mb-1">
                   Cliente ou empresa
                 </label>
                 <input
@@ -614,12 +609,12 @@ export function MoneySection({
                   value={client}
                   onChange={(e) => setClient(e.target.value)}
                   placeholder="Ex.: Clínica Alfa"
-                  className="w-full min-h-[44px] rounded-xl border border-[#26332A] bg-[#050706] px-3.5 text-sm text-[#F4F7F4] placeholder:text-[#9AA69D]/60 focus:border-[#39FF14] focus:outline-none"
+                  className="glass-input w-full min-h-[44px] rounded-xl px-3.5 text-sm placeholder:text-[#A3B3A9]/60"
                 />
               </div>
 
               <div>
-                <label htmlFor="closing-service" className="block text-xs text-[#9AA69D] mb-1">
+                <label htmlFor="closing-service" className="block text-xs text-[#A3B3A9] mb-1">
                   Serviço ou produto
                 </label>
                 <input
@@ -628,12 +623,12 @@ export function MoneySection({
                   value={service}
                   onChange={(e) => setService(e.target.value)}
                   placeholder="Ex.: Consultoria mensal"
-                  className="w-full min-h-[44px] rounded-xl border border-[#26332A] bg-[#050706] px-3.5 text-sm text-[#F4F7F4] placeholder:text-[#9AA69D]/60 focus:border-[#39FF14] focus:outline-none"
+                  className="glass-input w-full min-h-[44px] rounded-xl px-3.5 text-sm placeholder:text-[#A3B3A9]/60"
                 />
               </div>
 
               <div>
-                <label htmlFor="closing-amount" className="block text-xs text-[#9AA69D] mb-1">
+                <label htmlFor="closing-amount" className="block text-xs text-[#A3B3A9] mb-1">
                   Valor da venda
                 </label>
                 <div className="flex gap-2">
@@ -641,7 +636,7 @@ export function MoneySection({
                     aria-label="Moeda da venda"
                     value={currency}
                     onChange={(e) => setCurrency(e.target.value as Currency)}
-                    className="min-h-[44px] rounded-xl border border-[#26332A] bg-[#050706] px-2.5 text-xs font-mono-num font-bold text-[#F4F7F4] focus:border-[#39FF14] focus:outline-none"
+                    className="glass-input min-h-[44px] rounded-xl px-2.5 text-xs font-mono-num font-bold"
                   >
                     <option value="BRL">BRL</option>
                     <option value="USD">USD</option>
@@ -655,13 +650,13 @@ export function MoneySection({
                     value={amountInput}
                     onChange={(e) => setAmountInput(e.target.value)}
                     placeholder="1500.00"
-                    className="flex-1 min-h-[44px] rounded-xl border border-[#26332A] bg-[#050706] px-3.5 text-sm font-mono-num text-[#F4F7F4] placeholder:text-[#9AA69D]/60 focus:border-[#39FF14] focus:outline-none"
+                    className="glass-input flex-1 min-h-[44px] rounded-xl px-3.5 text-sm font-mono-num placeholder:text-[#A3B3A9]/60"
                   />
                 </div>
               </div>
 
               <div>
-                <label htmlFor="closing-date" className="block text-xs text-[#9AA69D] mb-1">
+                <label htmlFor="closing-date" className="block text-xs text-[#A3B3A9] mb-1">
                   Data do fechamento
                 </label>
                 <input
@@ -669,19 +664,19 @@ export function MoneySection({
                   type="date"
                   value={closingDate}
                   onChange={(e) => setClosingDate(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-[#26332A] bg-[#050706] px-3.5 text-sm font-mono-num text-[#F4F7F4] focus:border-[#39FF14] focus:outline-none"
+                  className="glass-input w-full min-h-[44px] rounded-xl px-3.5 text-sm font-mono-num"
                 />
               </div>
 
               <div>
-                <label htmlFor="closing-status" className="block text-xs text-[#9AA69D] mb-1">
+                <label htmlFor="closing-status" className="block text-xs text-[#A3B3A9] mb-1">
                   Status do pagamento
                 </label>
                 <select
                   id="closing-status"
                   value={paymentStatus}
                   onChange={(e) => setPaymentStatus(e.target.value as PaymentStatus)}
-                  className="w-full min-h-[44px] rounded-xl border border-[#26332A] bg-[#050706] px-3.5 text-sm text-[#F4F7F4] focus:border-[#39FF14] focus:outline-none"
+                  className="glass-input w-full min-h-[44px] rounded-xl px-3.5 text-sm"
                 >
                   <option value="recebido">Recebido</option>
                   <option value="parcial">Parcial</option>
@@ -692,7 +687,7 @@ export function MoneySection({
               <div className="flex items-end">
                 <button
                   type="submit"
-                  className="w-full min-h-[44px] rounded-xl bg-[#39FF14] px-5 text-sm font-bold text-[#050706] hover:bg-[#52FF2E] evo-neon-glow transition-all active:scale-[0.98]"
+                  className="btn-glow-primary w-full min-h-[44px] rounded-xl px-5 text-sm font-bold"
                 >
                   Registrar venda
                 </button>
@@ -701,11 +696,10 @@ export function MoneySection({
             {formError && <p className="text-xs text-[#FF6B6B]">{formError}</p>}
           </form>
 
-          {/* Closings Table / List */}
           {monthRecord.closings.length > 0 ? (
-            <div className="overflow-x-auto border-t border-[#26332A]/70 pt-3">
+            <div className="overflow-x-auto border-t border-[#34D399]/18 pt-3">
               <table className="w-full text-left text-xs sm:text-sm min-w-[620px]">
-                <thead className="text-[11px] text-[#9AA69D] border-b border-[#26332A]/70">
+                <thead className="text-[11px] text-[#A3B3A9] border-b border-[#34D399]/18">
                   <tr>
                     <th className="py-2.5 pr-4 font-medium">Cliente</th>
                     <th className="py-2.5 pr-4 font-medium">Serviço</th>
@@ -715,21 +709,21 @@ export function MoneySection({
                     <th className="py-2.5 text-right font-medium">Ação</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#26332A]/60">
+                <tbody className="divide-y divide-[#34D399]/14">
                   {[...monthRecord.closings].reverse().map((c) => {
                     const eqBrl =
                       c.currency !== 'BRL' ? convertToBrl(c.amount, c.currency, exchangeRates) : null;
                     return (
                       <tr key={c.id}>
                         <td className="py-3 pr-4 font-semibold text-[#F4F7F4]">{c.client}</td>
-                        <td className="py-3 pr-4 text-[#9AA69D]">{c.service}</td>
-                        <td className="py-3 pr-4 font-mono-num text-[#9AA69D]">{c.date}</td>
+                        <td className="py-3 pr-4 text-[#A3B3A9]">{c.service}</td>
+                        <td className="py-3 pr-4 font-mono-num text-[#A3B3A9]">{c.date}</td>
                         <td className="py-3 pr-4 font-mono-num">
                           <span className="font-bold text-[#F4F7F4]">
                             {formatCurrency(c.amount, c.currency)}
                           </span>
                           {eqBrl !== null && (
-                            <span className="block text-[11px] text-[#9AA69D]">
+                            <span className="block text-[11px] text-[#A3B3A9]">
                               ≈ {formatCurrency(eqBrl, 'BRL')}
                             </span>
                           )}
@@ -741,10 +735,10 @@ export function MoneySection({
                             title="Toque para alternar status"
                             className={`text-xs font-semibold underline-offset-4 hover:underline ${
                               c.status === 'recebido'
-                                ? 'text-[#39FF14]'
+                                ? 'text-[#00FF88]'
                                 : c.status === 'parcial'
                                   ? 'text-[#F4F7F4]'
-                                  : 'text-[#9AA69D]'
+                                  : 'text-[#A3B3A9]'
                             }`}
                           >
                             {STATUS_LABELS[c.status]}
@@ -755,7 +749,7 @@ export function MoneySection({
                             type="button"
                             onClick={() => onDeleteClosing(selectedMonthKey, c.id)}
                             aria-label={`Excluir venda de ${c.client}`}
-                            className="p-2 text-[#9AA69D]/60 hover:text-[#FF6B6B]"
+                            className="p-2 text-[#A3B3A9]/60 hover:text-[#FF6B6B]"
                           >
                             <Trash2 className="h-4 w-4" aria-hidden="true" />
                           </button>
@@ -767,7 +761,7 @@ export function MoneySection({
               </table>
             </div>
           ) : (
-            <p className="border-t border-[#26332A]/70 pt-4 text-xs text-[#9AA69D]">
+            <p className="border-t border-[#34D399]/18 pt-4 text-xs text-[#A3B3A9]">
               Nenhum fechamento registrado em {MONTH_NAMES_PT[selectedMonthIndex]} ainda.
             </p>
           )}
@@ -780,129 +774,121 @@ export function MoneySection({
           <h2 id="funnel-heading" className="font-display text-2xl font-bold text-[#F4F7F4]">
             Funil comercial
           </h2>
-          <p className="mt-1 text-sm text-[#9AA69D]">
+          <p className="mt-1 text-sm text-[#A3B3A9]">
             Relação entre metas configuradas e resultados realizados no mês.
           </p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-          <div className="lg:col-span-7 rounded-2xl border border-[#26332A] bg-[#101612] p-5 sm:p-6 space-y-5">
-            {/* Funnel stage 1 */}
+          <div className="glass-panel lg:col-span-7 rounded-2xl p-5 sm:p-6 space-y-5">
             <div>
               <div className="flex items-baseline justify-between text-xs">
                 <span className="font-semibold text-[#F4F7F4]">Topo · Abordagens</span>
-                <span className="font-mono-num text-[#9AA69D]">
+                <span className="font-mono-num text-[#A3B3A9]">
                   {stats.approachCount} / {MONEY_APPROACHES_GOAL} ({approachPercent}%)
                 </span>
               </div>
-              <div className="mt-2 h-8 w-full overflow-hidden rounded-xl bg-[#151D17] flex items-center">
+              <div className="evo-progress-track mt-2 h-8 w-full overflow-hidden rounded-xl flex items-center">
                 <div
                   className="h-full rounded-xl transition-all duration-300"
                   style={{
                     width: `${Math.max(stats.approachCount > 0 ? 4 : 0, approachPercent)}%`,
-                    background: 'linear-gradient(90deg, #12B76A, #39FF14)',
+                    background: 'linear-gradient(90deg, #10B981, #34D399, #00FF88)',
                   }}
                 />
               </div>
             </div>
 
-            {/* Funnel stage 2 */}
             <div>
               <div className="flex items-baseline justify-between text-xs">
                 <span className="font-semibold text-[#F4F7F4]">Meio · Apresentações</span>
-                <span className="font-mono-num text-[#9AA69D]">
+                <span className="font-mono-num text-[#A3B3A9]">
                   {stats.presentationCount} / {MONEY_PRESENTATIONS_GOAL} ({presentationPercent}%)
                 </span>
               </div>
-              <div className="mt-2 mx-auto h-8 w-[84%] overflow-hidden rounded-xl bg-[#151D17] flex items-center">
+              <div className="evo-progress-track mt-2 mx-auto h-8 w-[84%] overflow-hidden rounded-xl flex items-center">
                 <div
                   className="h-full rounded-xl transition-all duration-300"
                   style={{
                     width: `${Math.max(stats.presentationCount > 0 ? 4 : 0, presentationPercent)}%`,
-                    background: 'linear-gradient(90deg, #12B76A, #39FF14)',
+                    background: 'linear-gradient(90deg, #10B981, #34D399, #00FF88)',
                   }}
                 />
               </div>
             </div>
 
-            {/* Funnel stage 3 */}
             <div>
               <div className="flex items-baseline justify-between text-xs">
                 <span className="font-semibold text-[#F4F7F4]">Fundo · Fechamentos</span>
-                <span className="font-mono-num text-[#9AA69D]">
+                <span className="font-mono-num text-[#A3B3A9]">
                   {stats.closingCount} / {MONEY_CLOSINGS_GOAL} ({closingPercent}%)
                 </span>
               </div>
-              <div className="mt-2 mx-auto h-8 w-[66%] overflow-hidden rounded-xl bg-[#151D17] flex items-center">
+              <div className="evo-progress-track mt-2 mx-auto h-8 w-[66%] overflow-hidden rounded-xl flex items-center">
                 <div
                   className="h-full rounded-xl transition-all duration-300"
                   style={{
                     width: `${Math.max(stats.closingCount > 0 ? 4 : 0, closingPercent)}%`,
-                    background: 'linear-gradient(90deg, #12B76A, #39FF14)',
+                    background: 'linear-gradient(90deg, #10B981, #34D399, #00FF88)',
                   }}
                 />
               </div>
             </div>
           </div>
 
-          {/* Conversion metrics */}
           <div className="lg:col-span-5 grid grid-cols-2 gap-3 sm:gap-4">
-            <div className="rounded-2xl border border-[#26332A] bg-[#101612] p-4 sm:p-5">
-              <p className="text-xs text-[#9AA69D]">Abordagem → Apresentação</p>
-              <p className="mt-2 font-mono-num text-2xl font-bold text-[#39FF14]">
+            <div className="glass-info rounded-2xl p-4 sm:p-5">
+              <p className="text-xs text-[#A3B3A9]">Abordagem → Apresentação</p>
+              <p className="mt-2 font-mono-num text-2xl font-bold text-[#00FF88]">
                 {stats.approachToPresentationRate}%
               </p>
             </div>
-            <div className="rounded-2xl border border-[#26332A] bg-[#101612] p-4 sm:p-5">
-              <p className="text-xs text-[#9AA69D]">Apresentação → Fechamento</p>
-              <p className="mt-2 font-mono-num text-2xl font-bold text-[#39FF14]">
+            <div className="glass-info rounded-2xl p-4 sm:p-5">
+              <p className="text-xs text-[#A3B3A9]">Apresentação → Fechamento</p>
+              <p className="mt-2 font-mono-num text-2xl font-bold text-[#00FF88]">
                 {stats.presentationToClosingRate}%
               </p>
             </div>
-            <div className="rounded-2xl border border-[#26332A] bg-[#101612] p-4 sm:p-5">
-              <p className="text-xs text-[#9AA69D]">Ticket médio</p>
+            <div className="glass-info rounded-2xl p-4 sm:p-5">
+              <p className="text-xs text-[#A3B3A9]">Ticket médio</p>
               <p className="mt-2 font-mono-num text-xl font-bold text-[#F4F7F4]">
                 {formatCurrency(stats.avgTicketBrl, 'BRL')}
               </p>
             </div>
-            <div className="rounded-2xl border border-[#26332A] bg-[#101612] p-4 sm:p-5">
-              <p className="text-xs text-[#9AA69D]">XP do Money</p>
+            <div className="glass-info rounded-2xl p-4 sm:p-5">
+              <p className="text-xs text-[#A3B3A9]">XP do Money</p>
               <p className="mt-2 font-mono-num text-xl font-bold text-[#F4F7F4]">
-                {totalMoneyXp} <span className="text-xs font-medium text-[#9AA69D]">XP</span>
+                {totalMoneyXp} <span className="text-xs font-medium text-[#A3B3A9]">XP</span>
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 12-Month Calendar & Revenue Evolution Chart */}
+      {/* 12-Month Calendar & Chart */}
       <section aria-labelledby="monthly-chart-heading" className="space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-          <div>
-            <h2
-              id="monthly-chart-heading"
-              className="font-display text-2xl font-bold text-[#F4F7F4]"
-            >
-              Controle financeiro anual ({selectedYear})
-            </h2>
-            <p className="mt-1 text-sm text-[#9AA69D]">
-              Meta de R$ 5.000,00 por mês. Clique em qualquer mês para inspecionar ou registrar.
-            </p>
-          </div>
+        <div>
+          <h2
+            id="monthly-chart-heading"
+            className="font-display text-2xl font-bold text-[#F4F7F4]"
+          >
+            Controle financeiro anual ({selectedYear})
+          </h2>
+          <p className="mt-1 text-sm text-[#A3B3A9]">
+            Meta de R$ 5.000,00 por mês. Clique em qualquer mês para inspecionar ou registrar.
+          </p>
         </div>
 
-        {/* 12-month Bar Chart */}
-        <div className="rounded-2xl border border-[#26332A] bg-[#101612] p-5 sm:p-6">
+        <div className="glass-panel rounded-2xl p-5 sm:p-6">
           <div className="relative h-48 grid grid-cols-12 gap-1.5 sm:gap-2.5 items-end pt-6">
-            {/* Goal reference line */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 border-t border-dashed border-[#39FF14]/35"
+              className="pointer-events-none absolute inset-x-0 border-t border-dashed border-[#00FF88]/40"
               style={{
                 bottom: `calc(24px + ${Math.round((MONEY_MONTHLY_GOAL_BRL / maxChartRevenue) * 100) * 0.72}%)`,
               }}
             >
-              <span className="absolute -top-5 right-0 font-mono-num text-[10px] text-[#39FF14]/80">
+              <span className="absolute -top-5 right-0 font-mono-num text-[10px] text-[#00FF88]/85">
                 Meta R$ 5k
               </span>
             </div>
@@ -922,26 +908,26 @@ export function MoneySection({
                   title={`${m.name}: ${formatCurrency(m.fin.consolidatedBrl, 'BRL')}`}
                   className="flex flex-col items-center gap-2 h-full justify-end group focus-visible:outline-none"
                 >
-                  <div className="w-full max-w-[36px] flex-1 rounded-lg bg-[#151D17] overflow-hidden flex items-end">
+                  <div className="evo-progress-track w-full max-w-[36px] flex-1 rounded-lg overflow-hidden flex items-end">
                     <div
                       className="w-full rounded-lg transition-all duration-300"
                       style={{
                         height: `${m.fin.consolidatedBrl > 0 ? Math.max(8, barPct) : 0}%`,
                         background: metGoal
-                          ? '#39FF14'
+                          ? '#00FF88'
                           : isSelected
-                            ? 'linear-gradient(180deg, #39FF14, #12B76A)'
-                            : '#12B76A',
+                            ? 'linear-gradient(180deg, #00FF88, #10B981)'
+                            : '#10B981',
                       }}
                     />
                   </div>
                   <span
                     className={`font-mono-num text-[10px] sm:text-[11px] font-semibold transition-colors ${
                       isSelected
-                        ? 'text-[#39FF14]'
+                        ? 'text-[#00FF88]'
                         : m.key === currentMonthKey
                           ? 'text-[#F4F7F4]'
-                          : 'text-[#9AA69D] group-hover:text-[#F4F7F4]'
+                          : 'text-[#A3B3A9] group-hover:text-[#F4F7F4]'
                     }`}
                   >
                     {m.short}
@@ -952,7 +938,6 @@ export function MoneySection({
           </div>
         </div>
 
-        {/* 12-month Grid Summary */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
           {yearMonths.map((m) => {
             const isSelected = m.idx === selectedMonthIndex;
@@ -962,22 +947,24 @@ export function MoneySection({
                 key={m.key}
                 type="button"
                 onClick={() => setSelectedMonthIndex(m.idx)}
-                className={`text-left rounded-2xl border p-4 transition-colors focus-visible:outline-2 focus-visible:outline-[#39FF14] ${
-                  isSelected
-                    ? 'border-[#39FF14]/60 bg-[#151D17]'
-                    : 'border-[#26332A] bg-[#101612] hover:border-[#12B76A]/50'
+                className={`text-left rounded-2xl p-4 transition-all focus-visible:outline-2 focus-visible:outline-[#00FF88] ${
+                  isSelected ? 'glass-panel-strong' : 'glass-interactive'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-display font-bold text-[#F4F7F4]">{m.name}</span>
-                  <span className={`font-mono-num font-bold ${metGoal ? 'text-[#39FF14]' : 'text-[#9AA69D]'}`}>
+                  <span
+                    className={`font-mono-num font-bold ${
+                      metGoal ? 'text-[#00FF88]' : 'text-[#A3B3A9]'
+                    }`}
+                  >
                     {m.fin.rawGoalPercent}%
                   </span>
                 </div>
                 <p className="mt-2 font-mono-num text-base font-bold text-[#F4F7F4]">
                   {formatCurrencyShort(m.fin.consolidatedBrl, 'BRL')}
                 </p>
-                <p className="mt-1 font-mono-num text-[11px] text-[#9AA69D]">
+                <p className="mt-1 font-mono-num text-[11px] text-[#A3B3A9]">
                   {m.fin.approachCount}a · {m.fin.presentationCount}p · {m.fin.closingCount}f
                 </p>
               </button>
@@ -985,8 +972,7 @@ export function MoneySection({
           })}
         </div>
 
-        {/* Money XP Rewards Status */}
-        <div className="rounded-2xl border border-[#26332A] bg-[#101612] p-5 sm:p-6">
+        <div className="glass-panel rounded-2xl p-5 sm:p-6">
           <p className="text-sm font-semibold text-[#F4F7F4]">
             Recompensas XP de {MONTH_NAMES_PT[selectedMonthIndex]}
           </p>
@@ -999,10 +985,8 @@ export function MoneySection({
             ].map((reward) => (
               <div
                 key={reward.label}
-                className={`rounded-xl border px-3.5 py-3 flex items-center justify-between gap-2 ${
-                  reward.done
-                    ? 'border-[#39FF14]/45 bg-[#151D17] text-[#39FF14]'
-                    : 'border-[#26332A] bg-[#151D17]/50 text-[#9AA69D]'
+                className={`glass-subtile rounded-xl px-3.5 py-3 flex items-center justify-between gap-2 ${
+                  reward.done ? 'border-[#00FF88]/55 text-[#00FF88]' : 'text-[#A3B3A9]'
                 }`}
               >
                 <span className="truncate">{reward.label}</span>

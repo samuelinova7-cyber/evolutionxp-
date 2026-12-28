@@ -31,7 +31,6 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
   const monthKey = getMonthKey();
   const levelProgress = getLevelForXp(xp.total);
 
-  // Pillar live summaries
   const physicalReps = state.pushups + state.pullups;
   const physicalPct = Math.min(100, Math.round((physicalReps / TOTAL_MISSION_GOAL) * 100));
 
@@ -103,21 +102,20 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
     },
   ];
 
-  // Global XP breakdown percentages
   const safeTotal = Math.max(1, xp.total);
   const breakdownItems = [
-    { label: 'Physical', value: xp.physical, color: '#39FF14' },
-    { label: 'Mindset', value: xp.mindset, color: '#22C55E' },
-    { label: 'Hydration', value: xp.hydration, color: '#12B76A' },
-    { label: 'Money', value: xp.money, color: '#0F766E' },
+    { label: 'Physical', value: xp.physical, color: '#00FF88' },
+    { label: 'Mindset', value: xp.mindset, color: '#34D399' },
+    { label: 'Hydration', value: xp.hydration, color: '#10B981' },
+    { label: 'Money', value: xp.money, color: '#059669' },
   ];
 
   return (
     <div className="space-y-12">
-      {/* Unified Profile & Global Level Hero */}
+      {/* Unified Profile & Global Level Hero (Informational Block) */}
       <section className="pt-2">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#9AA69D]">
-          <span className="font-semibold text-[#12B76A]">Sistema integrado</span>
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#A3B3A9]">
+          <span className="font-semibold text-[#34D399]">Sistema integrado</span>
           <span aria-hidden="true">·</span>
           <span>Disciplina é evolução.</span>
         </div>
@@ -125,40 +123,46 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
         <h1 className="mt-3 font-display text-[clamp(2.25rem,5vw,3.75rem)] font-extrabold leading-[1.06] tracking-tight text-[#F4F7F4] [text-wrap:balance]">
           Evolução física, mental e financeira.
         </h1>
-        <p className="mt-3 max-w-2xl text-base sm:text-[17px] leading-relaxed text-[#9AA69D]">
+        <p className="mt-3 max-w-2xl text-base sm:text-[17px] leading-relaxed text-[#A3B3A9]">
           Quatro pilares integrados, um único saldo de experiência e um único nível geral.
         </p>
 
-        {/* Global XP Card */}
-        <div className="mt-7 rounded-2xl border border-[#26332A] bg-[#101612] p-5 sm:p-7">
+        {/* Global XP Card — Liquid Glass */}
+        <div className="glass-panel-strong mt-7 rounded-2xl p-5 sm:p-7">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
-              <p className="text-xs text-[#9AA69D]">Perfil geral</p>
+              <p className="text-xs text-[#A3B3A9]">Perfil geral</p>
               <p className="mt-1 font-display text-3xl sm:text-4xl font-extrabold text-[#F4F7F4]">
                 Nível {levelProgress.current.code}{' '}
-                <span className="font-sans font-normal text-[#26332A]">·</span>{' '}
-                <span className="text-[#39FF14]">{levelProgress.current.title}</span>
+                <span className="font-sans font-normal text-[#34D399]/35">·</span>{' '}
+                <span
+                  className="text-[#00FF88]"
+                  style={{ textShadow: '0 0 22px rgba(0, 255, 136, 0.35)' }}
+                >
+                  {levelProgress.current.title}
+                </span>
               </p>
             </div>
             <div className="text-left sm:text-right">
-              <p className="text-xs text-[#9AA69D]">Saldo total de XP</p>
+              <p className="text-xs text-[#A3B3A9]">Saldo total de XP</p>
               <p className="mt-1 font-mono-num text-3xl font-extrabold text-[#F4F7F4]">
-                {formatNumber(xp.total)} <span className="text-sm font-medium text-[#9AA69D]">XP</span>
+                {formatNumber(xp.total)}{' '}
+                <span className="text-sm font-medium text-[#A3B3A9]">XP</span>
               </p>
             </div>
           </div>
 
-          <div className="mt-5 h-3 w-full overflow-hidden rounded-full bg-[#151D17] ring-1 ring-[#26332A]/70">
+          <div className="evo-progress-track mt-5 h-3 w-full overflow-hidden rounded-full">
             <div
               className="h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] evo-neon-bar-glow"
               style={{
-                background: 'linear-gradient(90deg, #12B76A 0%, #39FF14 100%)',
+                background: 'linear-gradient(90deg, #10B981 0%, #34D399 48%, #00FF88 100%)',
                 transform: `scaleX(${levelProgress.progressPercent / 100})`,
               }}
             />
           </div>
 
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#9AA69D]">
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#A3B3A9]">
             {levelProgress.next ? (
               <>
                 <span>
@@ -171,14 +175,14 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
             ) : (
               <>
                 <span>Nível máximo alcançado</span>
-                <span className="font-mono-num text-[#39FF14] font-semibold">Elite</span>
+                <span className="font-mono-num text-[#00FF88] font-semibold">Elite</span>
               </>
             )}
           </div>
 
           {/* XP distribution by pillar */}
-          <div className="mt-6 border-t border-[#26332A]/70 pt-5">
-            <div className="flex h-2 w-full overflow-hidden rounded-full bg-[#151D17] gap-0.5">
+          <div className="mt-6 border-t border-[#34D399]/18 pt-5">
+            <div className="evo-progress-track flex h-2 w-full overflow-hidden rounded-full gap-0.5">
               {xp.total > 0 &&
                 breakdownItems.map((item) =>
                   item.value > 0 ? (
@@ -192,7 +196,7 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
                   ) : null
                 )}
             </div>
-            <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-mono-num text-[#9AA69D]">
+            <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-mono-num text-[#A3B3A9]">
               {breakdownItems.map((item) => (
                 <span key={item.label}>
                   {item.label}: <strong className="text-[#F4F7F4]">{item.value} XP</strong>
@@ -203,7 +207,7 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
         </div>
       </section>
 
-      {/* Four Core Pillars */}
+      {/* Four Core Pillars (Interactive Blocks) */}
       <section aria-labelledby="pillars-heading" className="space-y-5">
         <h2 id="pillars-heading" className="font-display text-2xl font-bold text-[#F4F7F4]">
           Os quatro pilares
@@ -215,26 +219,28 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
               key={pillar.id}
               type="button"
               onClick={() => onNavigate(pillar.id)}
-              className="group text-left flex flex-col justify-between rounded-2xl border border-[#26332A] bg-[#101612] p-5 sm:p-6 transition-all duration-200 hover:border-[#39FF14]/55 focus-visible:outline-2 focus-visible:outline-[#39FF14]"
+              className="glass-interactive group text-left flex flex-col justify-between rounded-2xl p-5 sm:p-6 focus-visible:outline-2 focus-visible:outline-[#00FF88]"
             >
               <div>
                 <div className="flex items-center justify-between gap-3 text-xs">
-                  <span className="font-mono-num font-bold text-[#12B76A]">
+                  <span className="font-mono-num font-bold text-[#34D399]">
                     {pillar.code} · {pillar.xpValue} XP
                   </span>
-                  <span className="font-mono-num font-bold text-[#39FF14]">{pillar.percent}%</span>
+                  <span className="font-mono-num font-bold text-[#00FF88]">{pillar.percent}%</span>
                 </div>
 
-                <h3 className="mt-2 font-display text-2xl font-bold text-[#F4F7F4] group-hover:text-[#39FF14] transition-colors">
+                <h3 className="mt-2 font-display text-2xl font-bold text-[#F4F7F4] group-hover:text-[#00FF88] transition-colors">
                   {pillar.name}
                 </h3>
-                <p className="mt-1 text-sm text-[#9AA69D]">{pillar.summary}</p>
+                <p className="mt-1 text-sm text-[#A3B3A9]">{pillar.summary}</p>
 
-                <div className="mt-5 h-2 w-full overflow-hidden rounded-full bg-[#151D17]">
+                <div className="evo-progress-track mt-5 h-2 w-full overflow-hidden rounded-full">
                   <div
-                    className="h-full w-full origin-left rounded-full transition-transform duration-300"
+                    className={`h-full w-full origin-left rounded-full transition-transform duration-300 ${
+                      pillar.percent > 0 ? 'evo-neon-bar-glow' : ''
+                    }`}
                     style={{
-                      background: 'linear-gradient(90deg, #12B76A 0%, #39FF14 100%)',
+                      background: 'linear-gradient(90deg, #10B981 0%, #34D399 50%, #00FF88 100%)',
                       transform: `scaleX(${pillar.percent / 100})`,
                     }}
                   />
@@ -242,10 +248,13 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
               </div>
 
               <div className="mt-4 flex items-center justify-between gap-3 text-xs">
-                <span className="font-mono-num text-[#F4F7F4]/90">{pillar.metric}</span>
-                <span className="inline-flex items-center gap-1 font-semibold text-[#9AA69D] group-hover:text-[#39FF14] transition-colors">
+                <span className="font-mono-num text-[#F4F7F4]/92">{pillar.metric}</span>
+                <span className="inline-flex items-center gap-1 font-semibold text-[#34D399] group-hover:text-[#00FF88] transition-colors">
                   Abrir
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ArrowRight
+                    className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
                 </span>
               </div>
             </button>
@@ -253,7 +262,7 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
         </div>
       </section>
 
-      {/* Integrated 14-day Consistency Calendar */}
+      {/* Integrated 14-day Consistency Calendar (Informational Block) */}
       <section aria-labelledby="consistency-heading" className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
           <div>
@@ -263,16 +272,16 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
             >
               Calendário de consistência
             </h2>
-            <p className="mt-1 text-sm text-[#9AA69D]">
+            <p className="mt-1 text-sm text-[#A3B3A9]">
               Últimos 14 dias combinando Physical, Mindset e Hydration.
             </p>
           </div>
-          <span className="text-xs font-mono-num text-[#9AA69D]">
+          <span className="text-xs font-mono-num text-[#A3B3A9]">
             {hydrationBottlesDone}/{hydrationToday.bottleCount} garrafas hoje
           </span>
         </div>
 
-        <div className="rounded-2xl border border-[#26332A] bg-[#101612] p-5 overflow-x-auto">
+        <div className="glass-info rounded-2xl p-5 overflow-x-auto">
           <div className="grid grid-cols-7 sm:grid-cols-14 gap-2 min-w-[300px]">
             {last14Keys.map((key) => {
               const phys = state.physicalHistory[key];
@@ -283,29 +292,31 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
               const hydDone = Boolean(hyd && hyd.goalMl > 0 && hyd.volumeMl >= hyd.goalMl);
               const score = Number(physDone) + Number(mindDone) + Number(hydDone);
               const anyActivity =
-                Boolean(phys && phys.reps > 0) || mind.totalSeconds > 0 || Boolean(hyd && hyd.volumeMl > 0);
+                Boolean(phys && phys.reps > 0) ||
+                mind.totalSeconds > 0 ||
+                Boolean(hyd && hyd.volumeMl > 0);
               const isToday = key === todayKey;
 
               return (
                 <div
                   key={key}
                   title={`${key}: ${score}/3 metas diárias completas`}
-                  className={`rounded-xl border p-2.5 flex flex-col items-center gap-1.5 text-center ${
+                  className={`rounded-xl border p-2.5 flex flex-col items-center gap-1.5 text-center transition-colors ${
                     score === 3
-                      ? 'border-[#39FF14]/65 bg-[#39FF14]/20'
+                      ? 'border-[#00FF88]/70 bg-[#00FF88]/20 evo-neon-glow'
                       : score > 0
-                        ? 'border-[#12B76A]/55 bg-[#12B76A]/15'
+                        ? 'border-[#10B981]/55 bg-[#10B981]/18'
                         : anyActivity
-                          ? 'border-[#26332A] bg-[#151D17]'
+                          ? 'border-[#34D399]/30 bg-[#10B981]/10'
                           : isToday
-                            ? 'border-[#9AA69D]/50 bg-[#151D17]'
-                            : 'border-[#26332A]/60 bg-[#050706]'
+                            ? 'border-[#34D399]/55 bg-[#101c16]/70'
+                            : 'border-[#34D399]/14 bg-[#050a08]/60'
                   }`}
                 >
                   <span className="font-mono-num text-[11px] font-bold text-[#F4F7F4]">
                     {key.slice(-2)}
                   </span>
-                  <span className="font-mono-num text-[10px] text-[#9AA69D]">{score}/3</span>
+                  <span className="font-mono-num text-[10px] text-[#A3B3A9]">{score}/3</span>
                 </div>
               );
             })}
@@ -313,31 +324,31 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
         </div>
       </section>
 
-      {/* Levels Table */}
+      {/* Levels Table (Informational Block) */}
       <section aria-labelledby="levels-heading" className="space-y-4">
         <h2 id="levels-heading" className="font-display text-2xl font-bold text-[#F4F7F4]">
           Sistema de níveis
         </h2>
 
-        <div className="overflow-hidden rounded-2xl border border-[#26332A] bg-[#101612] divide-y divide-[#26332A]/80">
+        <div className="glass-panel overflow-hidden rounded-2xl divide-y divide-[#34D399]/16">
           {LEVELS.map((lvl) => {
             const isCurrent = levelProgress.current.level === lvl.level;
             const isUnlocked = xp.total >= lvl.minXp;
             return (
               <div
                 key={lvl.level}
-                className={`flex flex-wrap items-center justify-between gap-4 px-5 sm:px-6 py-4 ${
-                  isCurrent ? 'bg-[#151D17]' : ''
+                className={`flex flex-wrap items-center justify-between gap-4 px-5 sm:px-6 py-4 transition-colors ${
+                  isCurrent ? 'bg-[#00FF88]/8' : ''
                 }`}
               >
                 <div className="flex items-center gap-4">
                   <span
                     className={`font-mono-num text-sm font-bold w-8 ${
                       isCurrent
-                        ? 'text-[#39FF14]'
+                        ? 'text-[#00FF88]'
                         : isUnlocked
-                          ? 'text-[#12B76A]'
-                          : 'text-[#9AA69D]/60'
+                          ? 'text-[#34D399]'
+                          : 'text-[#A3B3A9]/60'
                     }`}
                   >
                     {lvl.code}
@@ -345,28 +356,32 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
                   <div>
                     <p
                       className={`text-sm sm:text-base font-semibold ${
-                        isCurrent ? 'text-[#F4F7F4]' : isUnlocked ? 'text-[#F4F7F4]/90' : 'text-[#9AA69D]'
+                        isCurrent
+                          ? 'text-[#F4F7F4]'
+                          : isUnlocked
+                            ? 'text-[#F4F7F4]/92'
+                            : 'text-[#A3B3A9]'
                       }`}
                     >
                       {lvl.title}
                     </p>
-                    <p className="font-mono-num text-xs text-[#9AA69D]">{lvl.rangeLabel}</p>
+                    <p className="font-mono-num text-xs text-[#A3B3A9]">{lvl.rangeLabel}</p>
                   </div>
                 </div>
 
                 <div className="text-xs font-semibold">
                   {isCurrent ? (
-                    <span className="inline-flex items-center gap-1.5 text-[#39FF14]">
+                    <span className="inline-flex items-center gap-1.5 text-[#00FF88]">
                       <Award className="h-3.5 w-3.5" aria-hidden="true" />
                       Nível atual
                     </span>
                   ) : isUnlocked ? (
-                    <span className="inline-flex items-center gap-1.5 text-[#12B76A]">
+                    <span className="inline-flex items-center gap-1.5 text-[#34D399]">
                       <Check className="h-3.5 w-3.5" aria-hidden="true" />
                       Alcançado
                     </span>
                   ) : (
-                    <span className="font-mono-num text-[#9AA69D]">
+                    <span className="font-mono-num text-[#A3B3A9]">
                       Faltam {formatNumber(lvl.minXp - xp.total)} XP
                     </span>
                   )}

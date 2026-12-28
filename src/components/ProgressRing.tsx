@@ -36,11 +36,12 @@ export function ProgressRing({
       >
         <defs>
           <linearGradient id="evoRingGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#12B76A" />
-            <stop offset="100%" stopColor="#39FF14" />
+            <stop offset="0%" stopColor="#10B981" />
+            <stop offset="55%" stopColor="#34D399" />
+            <stop offset="100%" stopColor="#00FF88" />
           </linearGradient>
           <filter id="evoRingGlow" x="-30%" y="-30%" width="160%" height="160%">
-            <feGaussianBlur stdDeviation="3.5" result="blur" />
+            <feGaussianBlur stdDeviation="4" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
               <feMergeNode in="SourceGraphic" />
@@ -48,26 +49,26 @@ export function ProgressRing({
           </filter>
         </defs>
 
-        {/* Background track */}
+        {/* Glass recessed track */}
         <circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="#151D17"
+          stroke="rgba(16, 185, 129, 0.14)"
           strokeWidth={strokeWidth}
         />
 
-        {/* Subtle tick ring */}
+        {/* Subtle luminous tick ring */}
         <circle
           cx={size / 2}
           cy={size / 2}
           r={radius - 13}
           fill="none"
-          stroke="#26332A"
+          stroke="rgba(52, 211, 153, 0.28)"
           strokeWidth="1"
           strokeDasharray="2 7"
-          opacity="0.7"
+          opacity="0.75"
         />
 
         {/* Active progress arc */}
@@ -90,17 +91,20 @@ export function ProgressRing({
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
         <span
           className={`font-display font-extrabold tracking-tight leading-none font-mono-num transition-colors duration-200 ${
-            isComplete ? 'text-[#39FF14]' : 'text-[#F4F7F4]'
+            isComplete ? 'text-[#00FF88]' : 'text-[#F4F7F4]'
           }`}
-          style={{ fontSize: size >= 170 ? '2.75rem' : '2.1rem' }}
+          style={{
+            fontSize: size >= 170 ? '2.75rem' : '2.1rem',
+            textShadow: isComplete ? '0 0 24px rgba(0, 255, 136, 0.45)' : undefined,
+          }}
         >
           {clamped}%
         </span>
-        <span className="mt-2 text-xs font-mono-num text-[#9AA69D]">
+        <span className="mt-2 text-xs font-mono-num text-[#A3B3A9]">
           {currentReps} / {goalReps} reps
         </span>
         {isComplete && (
-          <span className="mt-1 text-[11px] font-semibold tracking-wide text-[#39FF14]">
+          <span className="mt-1 text-[11px] font-semibold tracking-wide text-[#00FF88]">
             Concluída
           </span>
         )}

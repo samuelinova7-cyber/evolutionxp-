@@ -59,8 +59,8 @@ export function ExerciseCard({
 
   return (
     <article
-      className={`relative flex flex-col justify-between rounded-2xl border bg-[#101612] p-5 sm:p-6 transition-colors duration-200 ${
-        isComplete ? 'border-[#39FF14]/45' : 'border-[#26332A]'
+      className={`flex flex-col justify-between rounded-2xl p-5 sm:p-6 transition-all duration-200 ${
+        isComplete ? 'glass-panel-strong' : 'glass-panel'
       }`}
     >
       {/* Floating XP feedback */}
@@ -71,7 +71,8 @@ export function ExerciseCard({
         {floatingBadges.map((badge) => (
           <span
             key={badge.id}
-            className="font-mono-num text-xs font-semibold text-[#39FF14] animate-evo-float-xp"
+            className="font-mono-num text-xs font-bold text-[#00FF88] animate-evo-float-xp"
+            style={{ textShadow: '0 0 12px rgba(0, 255, 136, 0.7)' }}
           >
             {badge.text}
           </span>
@@ -81,13 +82,15 @@ export function ExerciseCard({
       {/* Top header */}
       <div>
         <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-xs text-[#9AA69D]">
-            <span className="font-mono-num text-[#12B76A]">Exercício {indexLabel}</span>
+          <div className="flex items-center gap-2 text-xs text-[#A3B3A9]">
+            <span className="font-mono-num font-semibold text-[#34D399]">
+              Exercício {indexLabel}
+            </span>
             <span aria-hidden="true">·</span>
             <span>Meta {goal}</span>
           </div>
           {isComplete && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#39FF14]">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#00FF88]">
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
               Meta concluída
             </span>
@@ -97,7 +100,7 @@ export function ExerciseCard({
         <h3 className="mt-2 font-display text-2xl sm:text-[26px] font-bold tracking-tight text-[#F4F7F4]">
           {title}
         </h3>
-        <p className="mt-1 text-sm text-[#9AA69D]">{subtitle}</p>
+        <p className="mt-1 text-sm text-[#A3B3A9]">{subtitle}</p>
 
         {/* Big counter + percentage */}
         <div className="mt-6 flex items-baseline justify-between gap-4">
@@ -107,17 +110,17 @@ export function ExerciseCard({
           >
             <span
               className={`font-display text-5xl sm:text-[54px] font-extrabold leading-none tracking-tight font-mono-num ${
-                isComplete ? 'text-[#39FF14]' : 'text-[#F4F7F4]'
+                isComplete ? 'text-[#00FF88]' : 'text-[#F4F7F4]'
               }`}
             >
               {count}
             </span>
-            <span className="font-mono-num text-xl font-medium text-[#9AA69D]">/ {goal}</span>
+            <span className="font-mono-num text-xl font-medium text-[#A3B3A9]">/ {goal}</span>
           </div>
 
           <div className="text-right">
-            <div className="font-mono-num text-base font-semibold text-[#F4F7F4]">{percent}%</div>
-            <div className="mt-0.5 text-xs text-[#9AA69D]">
+            <div className="font-mono-num text-base font-bold text-[#F4F7F4]">{percent}%</div>
+            <div className="mt-0.5 text-xs text-[#A3B3A9]">
               {isComplete
                 ? 'Sem pendências'
                 : remaining === 1
@@ -127,15 +130,15 @@ export function ExerciseCard({
           </div>
         </div>
 
-        {/* Luminous neon green progress bar */}
+        {/* Luminous emerald progress bar */}
         <div className="mt-4">
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#151D17] ring-1 ring-[#26332A]/70">
+          <div className="evo-progress-track h-2.5 w-full overflow-hidden rounded-full">
             <div
               className={`h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                 percent > 0 ? 'evo-neon-bar-glow' : ''
               }`}
               style={{
-                background: 'linear-gradient(90deg, #12B76A 0%, #39FF14 100%)',
+                background: 'linear-gradient(90deg, #10B981 0%, #34D399 50%, #00FF88 100%)',
                 transform: `scaleX(${percent / 100})`,
               }}
             />
@@ -143,13 +146,17 @@ export function ExerciseCard({
         </div>
 
         {/* Recent sets inline metadata */}
-        <div className="mt-4 min-h-[20px] flex items-center justify-between gap-2 text-xs text-[#9AA69D]">
+        <div className="mt-4 min-h-[20px] flex items-center justify-between gap-2 text-xs text-[#A3B3A9]">
           {recentSets.length > 0 ? (
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono-num">
-              <span className="text-[#9AA69D] font-sans">Séries:</span>
+              <span className="text-[#A3B3A9] font-sans">Séries:</span>
               {recentSets.map((entry, idx) => (
-                <span key={entry.id} className="inline-flex items-center gap-2 text-[#F4F7F4]/85">
-                  {idx > 0 && <span aria-hidden="true" className="text-[#26332A]">·</span>}
+                <span key={entry.id} className="inline-flex items-center gap-2 text-[#F4F7F4]/90">
+                  {idx > 0 && (
+                    <span aria-hidden="true" className="text-[#34D399]/30">
+                      ·
+                    </span>
+                  )}
                   +{entry.amount}
                 </span>
               ))}
@@ -160,16 +167,16 @@ export function ExerciseCard({
         </div>
       </div>
 
-      {/* Action buttons — large touch targets (>= 48px) */}
+      {/* Action buttons — luminous shimmer & tactile press */}
       <div className="mt-6 flex items-stretch gap-2.5">
         <button
           type="button"
           onClick={() => onAdd(id, 1)}
           disabled={isComplete}
-          className={`flex-1 min-h-[50px] inline-flex items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#39FF14] whitespace-nowrap ${
+          className={`flex-1 min-h-[50px] inline-flex items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00FF88] ${
             isComplete
-              ? 'bg-[#151D17] text-[#9AA69D]/60 border border-[#26332A] cursor-not-allowed'
-              : 'bg-[#39FF14] text-[#050706] hover:bg-[#52FF2E] evo-neon-glow'
+              ? 'glass-subtile text-[#A3B3A9]/55 cursor-not-allowed'
+              : 'btn-glow-primary'
           }`}
         >
           <Plus className="h-4 w-4 stroke-[2.5]" aria-hidden="true" />
@@ -180,10 +187,10 @@ export function ExerciseCard({
           type="button"
           onClick={() => onAdd(id, 5)}
           disabled={isComplete}
-          className={`flex-1 min-h-[50px] inline-flex items-center justify-center gap-1.5 rounded-xl border px-4 text-sm font-bold transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#39FF14] whitespace-nowrap ${
+          className={`flex-1 min-h-[50px] inline-flex items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00FF88] ${
             isComplete
-              ? 'bg-[#151D17] text-[#9AA69D]/60 border-[#26332A] cursor-not-allowed'
-              : 'bg-[#151D17] text-[#F4F7F4] border-[#12B76A]/60 hover:border-[#39FF14] hover:text-[#39FF14]'
+              ? 'glass-subtile text-[#A3B3A9]/55 cursor-not-allowed'
+              : 'btn-glow-secondary'
           }`}
         >
           <Plus className="h-4 w-4 stroke-[2.5]" aria-hidden="true" />
@@ -196,10 +203,10 @@ export function ExerciseCard({
           disabled={count <= 0}
           aria-label={`Remover 1 repetição de ${title}`}
           title="Desfazer 1 repetição"
-          className={`min-h-[50px] min-w-[50px] inline-flex items-center justify-center rounded-xl border transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#39FF14] shrink-0 ${
+          className={`min-h-[50px] min-w-[50px] inline-flex items-center justify-center rounded-xl shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00FF88] ${
             count <= 0
-              ? 'border-[#26332A]/60 bg-[#101612] text-[#9AA69D]/35 cursor-not-allowed'
-              : 'border-[#26332A] bg-[#151D17] text-[#9AA69D] hover:border-[#9AA69D]/60 hover:text-[#F4F7F4]'
+              ? 'glass-subtile text-[#A3B3A9]/35 cursor-not-allowed'
+              : 'btn-glow-icon text-[#A3B3A9]'
           }`}
         >
           <Minus className="h-4 w-4" aria-hidden="true" />
