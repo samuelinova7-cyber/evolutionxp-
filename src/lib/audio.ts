@@ -432,3 +432,80 @@ export function playTripleVideoCompleteSound(enabled: boolean): void {
     });
   });
 }
+
+/**
+ * Pop/blip rítmico e curto para +5 / +10 agachamentos.
+ * O tom sobe suavemente conforme a série se aproxima de 50/50.
+ */
+export function playSquatStepSound(enabled: boolean, progressRatio = 0): void {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+
+  const clamped = Math.max(0, Math.min(1, progressRatio));
+  const baseFreq = 440 + clamped * 380; // 440Hz -> 820Hz
+  const now = ctx.currentTime;
+
+  playTone(ctx, {
+    type: 'triangle',
+    startFreq: baseFreq,
+    endFreq: baseFreq * 1.28,
+    startTime: now,
+    duration: 0.075,
+    volume: 0.08,
+  });
+  playTone(ctx, {
+    type: 'sine',
+    startFreq: baseFreq * 1.4,
+    endFreq: baseFreq * 1.65,
+    startTime: now + 0.025,
+    duration: 0.06,
+    volume: 0.04,
+  });
+}
+
+/**
+ * Arpeggio curto ascendente ao completar 50/50 de um bloco de agachamentos.
+ */
+export function playSquatBlockCompleteSound(enabled: boolean): void {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+
+  const now = ctx.currentTime;
+  const notes = [523.25, 659.25, 783.99, 1046.5];
+  notes.forEach((freq, i) => {
+    playTone(ctx, {
+      type: i === notes.length - 1 ? 'triangle' : 'sine',
+      startFreq: freq,
+      startTime: now + i * 0.065,
+      duration: i === notes.length - 1 ? 0.34 : 0.16,
+      volume: 0.08,
+    });
+  });
+}
+
+/**
+ * Som duplo energizado de bônus ao bater 150/150 agachamentos do dia.
+ */
+export function playSquatDailyCompleteSound(enabled: boolean): void {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+
+  const now = ctx.currentTime;
+  playTone(ctx, { type: 'triangle', startFreq: 493.88, endFreq: 783.99, startTime: now, duration: 0.14, volume: 0.085 });
+  playTone(ctx, { type: 'sine', startFreq: 659.25, endFreq: 1046.5, startTime: now + 0.12, duration: 0.18, volume: 0.09 });
+  [783.99, 987.77, 1318.5, 1567.98].forEach((freq, i) => {
+    playTone(ctx, {
+      type: i === 3 ? 'sine' : 'triangle',
+      startFreq: freq,
+      startTime: now + 0.26 + i * 0.075,
+      duration: 0.44 - i * 0.04,
+      volume: 0.072,
+    });
+  });
+}

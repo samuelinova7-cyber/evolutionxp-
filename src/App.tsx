@@ -1,4 +1,5 @@
 import {
+  Activity,
   ArrowUpRight,
   Brain,
   Clapperboard,
@@ -25,6 +26,7 @@ import { PillarVideoBadge } from './components/PillarVideoBadge';
 import { ProgressRing } from './components/ProgressRing';
 import { ResetConfirmModal } from './components/ResetConfirmModal';
 import { SplashScreen } from './components/SplashScreen';
+import { SquatsSection } from './components/SquatsSection';
 import { VideosSection } from './components/VideosSection';
 import {
   playClickSound,
@@ -34,6 +36,9 @@ import {
   playMeditationCompleteSound,
   playMissionCompleteSound,
   playRepSound,
+  playSquatBlockCompleteSound,
+  playSquatDailyCompleteSound,
+  playSquatStepSound,
   playTripleVideoCompleteSound,
   playWaterSound,
   playXpSound,
@@ -48,6 +53,7 @@ import {
   createEmptyHydrationDay,
   createEmptyMindsetDay,
   createEmptyMoneyMonth,
+  createEmptySquatDay,
   createEmptyVideoDay,
   DEFAULT_STATE,
   EXERCISE_GOAL,
@@ -71,6 +77,10 @@ import {
   type PaymentStatus,
   PILLAR_VIDEOS,
   saveEvolutionState,
+  SQUAT_BLOCK_GOAL,
+  SQUAT_DAILY_BONUS_XP,
+  SQUAT_XP_PER_BLOCK_BONUS,
+  type SquatBlockId,
   TOTAL_MISSION_GOAL,
   VIDEO_DAILY_GOAL,
   type VideoSlotId,
@@ -79,7 +89,8 @@ import {
 const NAV_ITEMS: { id: AppTab; label: string; shortLabel: string }[] = [
   { id: 'overview', label: 'Visão geral', shortLabel: 'Geral' },
   { id: 'physical', label: 'Physical', shortLabel: 'Físico' },
-  { id: 'mindset', label: 'Mindset', shortLabel: 'Mindset' },
+  { id: 'squats', label: 'Agachamentos', shortLabel: 'Agach.' },
+  { id: 'mindset', label: 'Mindset', shortLabel: 'Mente' },
   { id: 'hydration', label: 'Hydration', shortLabel: 'Água' },
   { id: 'money', label: 'Money', shortLabel: 'Money' },
   { id: 'videos', label: 'Vídeos Diários', shortLabel: 'Vídeos' },
@@ -982,6 +993,123 @@ export default function App() {
     []
   );
 
+  // ---------- PILLAR 06: AGACHAMENTOS (150/dia) ----------
+  const handleAddSquats = useCallback(
+    (dateKey: string, blockId: SquatBlockId, amount: number) => {
+      unlockAudio();
+      if (!Number.isFinite(amount) || amount <= 0) return;
+      const prev = stateRef.current;
+      const day = prev.squatsHistory[dateKey] ?? createEmptySquatDay(dateKey);
+      const currentCount = Math.max(0, Math.min(SQUAT_BLOCK_GOAL, day.counts[blockId] ?? 0));
+      if (currentCount >= SQUAT_BLOCK_GOAL) return;
+
+      const nextCount = Math.min(SQUAT_BLOCK_GOAL, currentCount + Math.round(amount));
+      const nextCounts = { ...day.counts, [blockId]: nextCount };
+      const justCompletedBlock = currentCount < SQUAT_BLOCK_GOAL && nextCount >= SQUAT_BLOCK_GOAL;
+      const allDone = (['right', 'left', 'both'] as SquatBlockId[]).every(
+        (id) => (nextCounts[id] ?? 0) >= SQUAT_BLOCK_GOAL
+      );
+      const justCompletedDaily = allDone && !day.bonusAwarded;
+
+      applyStateUpdate(
+        (current) => ({
+          ...current,
+          squatsHistory: {
+            ...current.squatsHistory,
+            [dateKey]: {
+              ...day,
+              counts: nextCounts,
+              bonusAwarded: day.bonusAwarded || justCompletedDaily,
+            },
+          },
+        }),
+        {
+          playSound: (enabled) => {
+            if (justCompletedDaily) playSquatDailyCompleteSound(enabled);
+            else if (justCompletedBlock) playSquatBlockCompleteSound(enabled);
+            else playSquatStepSound(enabled, nextCount / SQUAT_BLOCK_GOAL);
+          },
+          toastOnBonus: justCompletedDaily
+            ? {
+                title: '150/150 agachamentos concluídos!',
+                subtitle: `+${SQUAT_XP_PER_BLOCK_BONUS} XP bloco · +${SQUAT_DAILY_BONUS_XP} XP bônus`,
+              }
+            : justCompletedBlock
+              ? {
+                  title: 'Bloco 50/50 concluído!',
+                  subtitle: `+${SQUAT_XP_PER_BLOCK_BONUS} XP bônus adicionados`,
+                }
+              : undefined,
+        }
+      );
+    },
+    [applyStateUpdate]
+  );
+
+  const handleCompleteSquatBlock = useCallback(
+    (dateKey: string, blockId: SquatBlockId) => {
+      const prev = stateRef.current;
+      const day = prev.squatsHistory[dateKey] ?? createEmptySquatDay(dateKey);
+      const remaining = SQUAT_BLOCK_GOAL - (day.counts[blockId] ?? 0);
+      if (remaining > 0) {
+        handleAddSquats(dateKey, blockId, remaining);
+      }
+    },
+    [handleAddSquats]
+  );
+
+  const handleUndoSquat = useCallback((dateKey: string, blockId: SquatBlockId) => {
+    unlockAudio();
+    playClickSound(stateRef.current.soundEnabled);
+    setState((prev) => {
+      const day = prev.squatsHistory[dateKey];
+      if (!day) return prev;
+      const currentCount = Math.max(0, day.counts[blockId] ?? 0);
+      if (currentCount <= 0) return prev;
+      const nextCount = currentCount - 1;
+      const nextCounts = { ...day.counts, [blockId]: nextCount };
+      const allDone = (['right', 'left', 'both'] as SquatBlockId[]).every(
+        (id) => (nextCounts[id] ?? 0) >= SQUAT_BLOCK_GOAL
+      );
+      const nextState: EvolutionState = {
+        ...prev,
+        squatsHistory: {
+          ...prev.squatsHistory,
+          [dateKey]: {
+            ...day,
+            counts: nextCounts,
+            bonusAwarded: allDone ? day.bonusAwarded : false,
+          },
+        },
+      };
+      stateRef.current = nextState;
+      return nextState;
+    });
+  }, []);
+
+  const handleResetSquatBlock = useCallback((dateKey: string, blockId: SquatBlockId) => {
+    unlockAudio();
+    playClickSound(stateRef.current.soundEnabled);
+    setState((prev) => {
+      const day = prev.squatsHistory[dateKey];
+      if (!day || (day.counts[blockId] ?? 0) <= 0) return prev;
+      const nextCounts = { ...day.counts, [blockId]: 0 };
+      const nextState: EvolutionState = {
+        ...prev,
+        squatsHistory: {
+          ...prev.squatsHistory,
+          [dateKey]: {
+            ...day,
+            counts: nextCounts,
+            bonusAwarded: false,
+          },
+        },
+      };
+      stateRef.current = nextState;
+      return nextState;
+    });
+  }, []);
+
   // Derived shared XP & physical stats
   const xp = computeXpBreakdown(state);
   const levelProgress = getLevelForXp(xp.total);
@@ -1030,7 +1158,7 @@ export default function App() {
 
       {/* Top Navigation Bar — Liquid Glass */}
       <header className="glass-nav sticky top-0 z-30 border-b">
-        <div className="mx-auto flex h-14 sm:h-16 max-w-6xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-14 sm:h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <button
             type="button"
             onClick={() => handleNavigate('overview')}
@@ -1041,7 +1169,7 @@ export default function App() {
 
           <nav
             aria-label="Navegação principal"
-            className="hidden md:flex items-center gap-6 text-sm font-medium"
+            className="hidden md:flex items-center gap-3.5 lg:gap-5 text-[13px] font-medium"
           >
             {NAV_ITEMS.map((item) => {
               const isActive = activeTab === item.id;
@@ -1065,7 +1193,7 @@ export default function App() {
           <div className="flex items-center gap-2.5 shrink-0">
             <div
               title="Reinício automático das metas diárias à meia-noite (XP e nível preservados)"
-              className="hidden lg:inline-flex items-center gap-1.5 rounded-xl border border-[#34D399]/22 bg-[#0b1510]/65 px-3 py-2 text-[11px] font-mono-num text-[#A3B3A9] whitespace-nowrap"
+              className="hidden xl:inline-flex items-center gap-1.5 rounded-xl border border-[#34D399]/22 bg-[#0b1510]/65 px-3 py-2 text-[11px] font-mono-num text-[#A3B3A9] whitespace-nowrap"
             >
               <Clock className="h-3.5 w-3.5 text-[#34D399]" aria-hidden="true" />
               <span>Reset em {countdown}</span>
@@ -1387,6 +1515,17 @@ export default function App() {
             onUpdateVideoTitle={handleUpdateVideoTitle}
           />
         )}
+
+        {activeTab === 'squats' && (
+          <SquatsSection
+            squatsHistory={state.squatsHistory}
+            totalSquatsXp={xp.squats}
+            onAddSquats={handleAddSquats}
+            onUndoSquat={handleUndoSquat}
+            onCompleteBlock={handleCompleteSquatBlock}
+            onResetBlock={handleResetSquatBlock}
+          />
+        )}
       </main>
 
       {/* Footer */}
@@ -1416,7 +1555,7 @@ export default function App() {
         aria-label="Navegação móvel"
         className="glass-nav-bottom md:hidden fixed bottom-0 left-0 right-0 z-30"
       >
-        <div className="grid grid-cols-6 h-16">
+        <div className="grid grid-cols-7 h-16">
           {NAV_ITEMS.map((item) => {
             const isActive = activeTab === item.id;
             const Icon =
@@ -1424,24 +1563,28 @@ export default function App() {
                 ? LayoutGrid
                 : item.id === 'physical'
                   ? Dumbbell
-                  : item.id === 'mindset'
-                    ? Brain
-                    : item.id === 'hydration'
-                      ? Droplets
-                      : item.id === 'videos'
-                        ? Clapperboard
-                        : TrendingUp;
+                  : item.id === 'squats'
+                    ? Activity
+                    : item.id === 'mindset'
+                      ? Brain
+                      : item.id === 'hydration'
+                        ? Droplets
+                        : item.id === 'videos'
+                          ? Clapperboard
+                          : TrendingUp;
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => handleNavigate(item.id)}
-                className={`flex flex-col items-center justify-center gap-1 min-h-[44px] transition-colors ${
+                className={`flex flex-col items-center justify-center gap-1 min-h-[44px] px-0.5 transition-colors ${
                   isActive ? 'text-[#00FF88]' : 'text-[#A3B3A9]'
                 }`}
               >
-                <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
-                <span className="text-[10px] font-semibold tracking-tight">{item.shortLabel}</span>
+                <Icon className="h-[17px] w-[17px] shrink-0" aria-hidden="true" />
+                <span className="text-[9px] font-semibold tracking-tight leading-none truncate max-w-full">
+                  {item.shortLabel}
+                </span>
               </button>
             );
           })}

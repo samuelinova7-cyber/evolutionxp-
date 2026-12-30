@@ -16,6 +16,12 @@ export const VIDEO_DAILY_GOAL = 3;
 export const VIDEO_XP_PER_VIDEO = 30;
 export const VIDEO_DAILY_BONUS_XP = 40;
 
+export const SQUAT_BLOCK_GOAL = 50;
+export const SQUAT_TOTAL_GOAL = SQUAT_BLOCK_GOAL * 3; // 150
+export const SQUAT_XP_PER_BLOCK_BONUS = 15; // ao bater 50/50 de cada bloco
+export const SQUAT_DAILY_BONUS_XP = 30; // bônus extra ao bater 150/150
+export const SQUAT_REPS_PER_XP = 5; // +1 XP proporcional a cada 5 repetições
+
 export const MONEY_MONTHLY_GOAL_BRL = 5000;
 export const MONEY_APPROACHES_GOAL = 100;
 export const MONEY_PRESENTATIONS_GOAL = 50;
@@ -43,8 +49,9 @@ export const PILLAR_VIDEOS = {
     'https://res.cloudinary.com/ojr5viii/video/upload/v1798600461/Aplicar_movimento_girat%C3%B3rio_ao_%C3%AD__eb266332.mp4',
 } as const;
 
-export type AppTab = 'overview' | 'physical' | 'mindset' | 'hydration' | 'money' | 'videos';
+export type AppTab = 'overview' | 'physical' | 'squats' | 'mindset' | 'hydration' | 'money' | 'videos';
 export type ExerciseId = 'pushups' | 'pullups';
+export type SquatBlockId = 'right' | 'left' | 'both';
 export type MeditationSessionId = 'morning' | 'daily' | 'night';
 export type VideoSlotId = 'v1' | 'v2' | 'v3';
 export type Currency = 'BRL' | 'USD' | 'EUR';
@@ -253,6 +260,36 @@ export const VIDEO_SLOTS_META: {
   { id: 'v3', number: 3, label: 'Vídeo 3', placeholder: 'Tema ou título rápido (ex.: Bastidores ou prova)' },
 ];
 
+export const SQUAT_BLOCKS_META: {
+  id: SquatBlockId;
+  code: string;
+  shortLabel: string;
+  title: string;
+  description: string;
+}[] = [
+  {
+    id: 'right',
+    code: '01',
+    shortLabel: 'Perna Direita',
+    title: '50 Agachamentos — Perna Direita',
+    description: 'Foco unilateral, equilíbrio e força da perna direita.',
+  },
+  {
+    id: 'left',
+    code: '02',
+    shortLabel: 'Perna Esquerda',
+    title: '50 Agachamentos — Perna Esquerda',
+    description: 'Simetria muscular, estabilidade e potência na esquerda.',
+  },
+  {
+    id: 'both',
+    code: '03',
+    shortLabel: 'Duas Pernas',
+    title: '50 Agachamentos — Duas Pernas',
+    description: 'Volume bilateral para fechar as 150 repetições do dia.',
+  },
+];
+
 export const MONTH_NAMES_PT = [
   'Janeiro',
   'Fevereiro',
@@ -328,6 +365,12 @@ export interface VideoSlotRecord {
 export interface VideoDayRecord {
   date: string;
   slots: Record<VideoSlotId, VideoSlotRecord>;
+  bonusAwarded: boolean;
+}
+
+export interface SquatDayRecord {
+  date: string;
+  counts: Record<SquatBlockId, number>;
   bonusAwarded: boolean;
 }
 
@@ -410,6 +453,9 @@ export interface EvolutionState {
 
   // Pillar 05 — Vídeos Diários
   videosHistory: Record<string, VideoDayRecord>;
+
+  // Pillar 06 — Agachamentos (150/dia)
+  squatsHistory: Record<string, SquatDayRecord>;
 }
 
 export function getTodayKey(date: Date = new Date()): string {
@@ -481,6 +527,18 @@ export function createEmptyVideoDay(date: string): VideoDayRecord {
   };
 }
 
+export function createEmptySquatDay(date: string): SquatDayRecord {
+  return {
+    date,
+    counts: {
+      right: 0,
+      left: 0,
+      both: 0,
+    },
+    bonusAwarded: false,
+  };
+}
+
 export function createEmptyMoneyMonth(monthKey: string): MoneyMonthRecord {
   return {
     monthKey,
@@ -521,6 +579,7 @@ export const DEFAULT_STATE: EvolutionState = {
   exchangeRates: DEFAULT_EXCHANGE_RATES,
   moneyMonths: {},
   videosHistory: {},
+  squatsHistory: {},
 };
 
 export interface XpBreakdown {
@@ -529,6 +588,7 @@ export interface XpBreakdown {
   hydration: number;
   money: number;
   videos: number;
+  squats: number;
   total: number;
 }
 
@@ -588,19 +648,48 @@ export function computeVideosXp(state: EvolutionState): number {
   return xp;
 }
 
+export function computeSquatDayXp(day: SquatDayRecord | undefined): number {
+  if (!day) return 0;
+  const ids: SquatBlockId[] = ['right', 'left', 'both'];
+  let xp = 0;
+  let completedBlocks = 0;
+  for (const id of ids) {
+    const reps = Math.max(0, Math.min(SQUAT_BLOCK_GOAL, day.counts[id] ?? 0));
+    xp += Math.floor(reps / SQUAT_REPS_PER_XP);
+    if (reps >= SQUAT_BLOCK_GOAL) {
+      xp += SQUAT_XP_PER_BLOCK_BONUS;
+      completedBlocks += 1;
+    }
+  }
+  if (day.bonusAwarded || completedBlocks === 3) {
+    xp += SQUAT_DAILY_BONUS_XP;
+  }
+  return xp;
+}
+
+export function computeSquatsXp(state: EvolutionState): number {
+  let xp = 0;
+  for (const day of Object.values(state.squatsHistory)) {
+    xp += computeSquatDayXp(day);
+  }
+  return xp;
+}
+
 export function computeXpBreakdown(state: EvolutionState): XpBreakdown {
   const physical = computePhysicalXp(state);
   const mindset = computeMindsetXp(state);
   const hydration = computeHydrationXp(state);
   const money = computeMoneyXp(state);
   const videos = computeVideosXp(state);
+  const squats = computeSquatsXp(state);
   return {
     physical,
     mindset,
     hydration,
     money,
     videos,
-    total: physical + mindset + hydration + money + videos,
+    squats,
+    total: physical + mindset + hydration + money + videos + squats,
   };
 }
 
@@ -665,6 +754,39 @@ export function getVideoDayStats(day: VideoDayRecord | undefined) {
     completedCount,
     percent: Math.round((completedCount / VIDEO_DAILY_GOAL) * 100),
     isComplete: completedCount >= VIDEO_DAILY_GOAL,
+  };
+}
+
+export function getSquatDayStats(day: SquatDayRecord | undefined) {
+  if (!day) {
+    return {
+      right: 0,
+      left: 0,
+      both: 0,
+      totalReps: 0,
+      completedBlocks: 0,
+      percent: 0,
+      isComplete: false,
+      earnedXp: 0,
+    };
+  }
+  const right = Math.max(0, Math.min(SQUAT_BLOCK_GOAL, day.counts.right ?? 0));
+  const left = Math.max(0, Math.min(SQUAT_BLOCK_GOAL, day.counts.left ?? 0));
+  const both = Math.max(0, Math.min(SQUAT_BLOCK_GOAL, day.counts.both ?? 0));
+  const totalReps = right + left + both;
+  const completedBlocks =
+    Number(right >= SQUAT_BLOCK_GOAL) +
+    Number(left >= SQUAT_BLOCK_GOAL) +
+    Number(both >= SQUAT_BLOCK_GOAL);
+  return {
+    right,
+    left,
+    both,
+    totalReps,
+    completedBlocks,
+    percent: Math.min(100, Math.round((totalReps / SQUAT_TOTAL_GOAL) * 100)),
+    isComplete: totalReps >= SQUAT_TOTAL_GOAL,
+    earnedXp: computeSquatDayXp(day),
   };
 }
 
@@ -930,6 +1052,10 @@ function normalizeState(parsed: Partial<EvolutionState>): EvolutionState {
     videosHistory:
       parsed.videosHistory && typeof parsed.videosHistory === 'object'
         ? parsed.videosHistory
+        : {},
+    squatsHistory:
+      parsed.squatsHistory && typeof parsed.squatsHistory === 'object'
+        ? parsed.squatsHistory
         : {},
   };
 }

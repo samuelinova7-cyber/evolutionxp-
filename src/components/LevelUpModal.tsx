@@ -161,6 +161,9 @@ export function LevelUpModal({
               <span>
                 Vídeos: <strong className="text-[#F4F7F4]">{xp.videos}</strong>
               </span>
+              <span>
+                Agach.: <strong className="text-[#F4F7F4]">{xp.squats}</strong>
+              </span>
             </div>
             {nextLevel && xpNeededForNext !== null && (
               <div className="flex items-center justify-between border-t border-[#34D399]/18 pt-2.5 text-[#A3B3A9]">
