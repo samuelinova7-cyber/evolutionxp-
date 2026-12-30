@@ -9,7 +9,9 @@ import {
   HYDRATION_DAILY_BONUS_XP,
   HYDRATION_XP_PER_BOTTLE,
   type HydrationDayRecord,
+  PILLAR_VIDEOS,
 } from '../lib/evolution';
+import { PillarVideoBadge } from './PillarVideoBadge';
 
 interface HydrationSectionProps {
   hydrationHistory: Record<string, HydrationDayRecord>;
@@ -101,28 +103,33 @@ export function HydrationSection({
           <span>Hydrate your body. Fuel your evolution.</span>
         </div>
 
-        <div className="mt-3 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-          <div>
+        <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+          <div className="min-w-0">
             <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] font-extrabold leading-[1.05] tracking-tight text-[#F4F7F4]">
               HYDRATION
             </h1>
             <p className="mt-2.5 text-base sm:text-[17px] text-[#A3B3A9]">
               Discipline your body. Maintain your energy.
             </p>
+            <button
+              type="button"
+              onClick={() => {
+                setDraftBottleMl(String(activeBottleMl));
+                setDraftBottleCount(String(activeBottleCount));
+                setShowGoalEditor((v) => !v);
+              }}
+              className="btn-glow-secondary mt-4 min-h-[44px] inline-flex items-center gap-2 rounded-xl px-4 text-xs font-semibold whitespace-nowrap"
+            >
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+              <span>Ajustar meta</span>
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setDraftBottleMl(String(activeBottleMl));
-              setDraftBottleCount(String(activeBottleCount));
-              setShowGoalEditor((v) => !v);
-            }}
-            className="btn-glow-secondary min-h-[44px] self-start lg:self-auto inline-flex items-center gap-2 rounded-xl px-4 text-xs font-semibold whitespace-nowrap"
-          >
-            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-            <span>Ajustar meta</span>
-          </button>
+          <PillarVideoBadge
+            src={PILLAR_VIDEOS.hydration}
+            label="Hidratação"
+            className="h-28 w-28 sm:h-32 sm:w-32 self-start sm:self-center"
+          />
         </div>
 
         {showGoalEditor && (

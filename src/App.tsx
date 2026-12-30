@@ -1,6 +1,8 @@
 import {
   ArrowUpRight,
   Brain,
+  Clapperboard,
+  Clock,
   Droplets,
   Dumbbell,
   LayoutGrid,
@@ -22,18 +24,22 @@ import { ParticleBackground } from './components/ParticleBackground';
 import { ProgressRing } from './components/ProgressRing';
 import { ResetConfirmModal } from './components/ResetConfirmModal';
 import { SplashScreen } from './components/SplashScreen';
+import { VideosSection } from './components/VideosSection';
 import {
   playClickSound,
+  playGoalPopSound,
   playHoverSound,
   playLevelUpSound,
   playMeditationCompleteSound,
   playMissionCompleteSound,
   playRepSound,
+  playTripleVideoCompleteSound,
   playWaterSound,
   playXpSound,
   unlockAudio,
 } from './lib/audio';
 import {
+  applyDailyRollover,
   type AppTab,
   type ClosingEntry,
   computeTotalXp,
@@ -41,6 +47,7 @@ import {
   createEmptyHydrationDay,
   createEmptyMindsetDay,
   createEmptyMoneyMonth,
+  createEmptyVideoDay,
   DEFAULT_STATE,
   EXERCISE_GOAL,
   type EvolutionState,
@@ -49,6 +56,7 @@ import {
   formatNumber,
   getLevelForXp,
   getMonthFinancials,
+  getTimeUntilMidnight,
   getTodayKey,
   type LevelInfo,
   loadEvolutionState,
@@ -62,14 +70,17 @@ import {
   type PaymentStatus,
   saveEvolutionState,
   TOTAL_MISSION_GOAL,
+  VIDEO_DAILY_GOAL,
+  type VideoSlotId,
 } from './lib/evolution';
 
 const NAV_ITEMS: { id: AppTab; label: string; shortLabel: string }[] = [
   { id: 'overview', label: 'Visão geral', shortLabel: 'Geral' },
-  { id: 'physical', label: 'Physical', shortLabel: 'Physical' },
+  { id: 'physical', label: 'Physical', shortLabel: 'Físico' },
   { id: 'mindset', label: 'Mindset', shortLabel: 'Mindset' },
-  { id: 'hydration', label: 'Hydration', shortLabel: 'Hydration' },
+  { id: 'hydration', label: 'Hydration', shortLabel: 'Água' },
   { id: 'money', label: 'Money', shortLabel: 'Money' },
+  { id: 'videos', label: 'Vídeos Diários', shortLabel: 'Vídeos' },
 ];
 
 export default function App() {
@@ -81,7 +92,10 @@ export default function App() {
   const [leveledUpInfo, setLeveledUpInfo] = useState<LevelInfo | null>(null);
   const [levelUpModalLevel, setLevelUpModalLevel] = useState<LevelInfo | null>(null);
   const [toast, setToast] = useState<{ title: string; subtitle: string } | null>(null);
+  const [xpPopups, setXpPopups] = useState<{ id: number; amount: number }[]>([]);
+  const [countdown, setCountdown] = useState<string>(() => getTimeUntilMidnight());
   const toastTimerRef = useRef<number | undefined>(undefined);
+  const popupIdRef = useRef<number>(0);
   const lastHoverElRef = useRef<Element | null>(null);
 
   const stateRef = useRef<EvolutionState>(state);
@@ -143,6 +157,37 @@ export default function App() {
     }, 3800);
   }, []);
 
+  const showXpPopup = useCallback((amount: number) => {
+    if (amount <= 0) return;
+    popupIdRef.current += 1;
+    const id = popupIdRef.current;
+    setXpPopups((prev) => [...prev.slice(-3), { id, amount }]);
+    window.setTimeout(() => {
+      setXpPopups((prev) => prev.filter((p) => p.id !== id));
+    }, 1200);
+  }, []);
+
+  // Live midnight countdown & automatic daily reset check
+  useEffect(() => {
+    const countdownId = window.setInterval(() => {
+      setCountdown(getTimeUntilMidnight());
+    }, 1000);
+
+    const rolloverId = window.setInterval(() => {
+      const { state: rolled, didRollover } = applyDailyRollover(stateRef.current);
+      if (didRollover) {
+        stateRef.current = rolled;
+        setState(rolled);
+        showToast('Novo dia iniciado!', 'Metas diárias renovadas. XP e nível preservados.');
+      }
+    }, 30000);
+
+    return () => {
+      window.clearInterval(countdownId);
+      window.clearInterval(rolloverId);
+    };
+  }, [showToast]);
+
   const applyStateUpdate = useCallback(
     (
       updater: (prev: EvolutionState) => EvolutionState,
@@ -160,11 +205,16 @@ export default function App() {
       if (nextState === prev) return;
 
       const nextXp = computeTotalXp(nextState);
+      const xpDelta = nextXp - prevXp;
       const nextLevel = getLevelForXp(nextXp).current;
       const leveledUp = nextLevel.level > prevLevel.level;
 
       stateRef.current = nextState;
       setState(nextState);
+
+      if (xpDelta > 0) {
+        showXpPopup(xpDelta);
+      }
 
       if (options?.playSound) {
         options.playSound(prev.soundEnabled, leveledUp);
@@ -177,7 +227,7 @@ export default function App() {
         showToast(options.toastOnBonus.title, options.toastOnBonus.subtitle);
       }
     },
-    [showToast]
+    [showToast, showXpPopup]
   );
 
   const handleNavigate = useCallback((tab: AppTab) => {
@@ -248,11 +298,16 @@ export default function App() {
     };
 
     const nextXp = computeTotalXp(nextState);
+    const xpDelta = nextXp - prevXp;
     const nextLevel = getLevelForXp(nextXp).current;
     const leveledUp = nextLevel.level > prevLevel.level;
 
     stateRef.current = nextState;
     setState(nextState);
+
+    if (xpDelta > 0) {
+      showXpPopup(xpDelta);
+    }
 
     if (justCompletedMission) {
       setLeveledUpInfo(leveledUp ? nextLevel : null);
@@ -269,7 +324,7 @@ export default function App() {
     } else {
       playRepSound(prev.soundEnabled);
     }
-  }, []);
+  }, [showXpPopup]);
 
   const handleRemoveRep = useCallback((exercise: ExerciseId) => {
     unlockAudio();
@@ -340,6 +395,7 @@ export default function App() {
     playClickSound(prev.soundEnabled);
     const nextState: EvolutionState = {
       ...DEFAULT_STATE,
+      lastActiveDate: getTodayKey(),
       soundEnabled: prev.soundEnabled,
     };
     stateRef.current = nextState;
@@ -846,6 +902,84 @@ export default function App() {
     });
   }, []);
 
+  // ---------- PILLAR 05: VÍDEOS DIÁRIOS ----------
+  const handleToggleVideoSlot = useCallback(
+    (dateKey: string, slotId: VideoSlotId) => {
+      unlockAudio();
+      const prev = stateRef.current;
+      const day = prev.videosHistory[dateKey] ?? createEmptyVideoDay(dateKey);
+      const currentSlot = day.slots[slotId] ?? { title: '', completed: false };
+      const willComplete = !currentSlot.completed;
+
+      const nextSlots = {
+        ...day.slots,
+        [slotId]: {
+          ...currentSlot,
+          completed: willComplete,
+          completedAt: willComplete ? Date.now() : undefined,
+        },
+      };
+
+      const doneCount = (['v1', 'v2', 'v3'] as VideoSlotId[]).filter(
+        (id) => nextSlots[id]?.completed
+      ).length;
+      const justHitTriple = willComplete && doneCount === VIDEO_DAILY_GOAL && !day.bonusAwarded;
+      const droppedBelowTriple = !willComplete && doneCount < VIDEO_DAILY_GOAL;
+
+      applyStateUpdate(
+        (current) => ({
+          ...current,
+          videosHistory: {
+            ...current.videosHistory,
+            [dateKey]: {
+              ...day,
+              slots: nextSlots,
+              bonusAwarded: droppedBelowTriple ? false : day.bonusAwarded || justHitTriple,
+            },
+          },
+        }),
+        {
+          playSound: (enabled) => {
+            if (justHitTriple) playTripleVideoCompleteSound(enabled);
+            else if (willComplete) playGoalPopSound(enabled);
+            else playClickSound(enabled);
+          },
+          toastOnBonus: justHitTriple
+            ? { title: 'Meta 3/3 vídeos concluída!', subtitle: '+30 XP vídeo · +40 XP bônus' }
+            : willComplete
+              ? { title: 'Vídeo concluído!', subtitle: '+30 XP adicionados ao seu nível' }
+              : undefined,
+        }
+      );
+    },
+    [applyStateUpdate]
+  );
+
+  const handleUpdateVideoTitle = useCallback(
+    (dateKey: string, slotId: VideoSlotId, title: string) => {
+      setState((prev) => {
+        const day = prev.videosHistory[dateKey] ?? createEmptyVideoDay(dateKey);
+        const currentSlot = day.slots[slotId] ?? { title: '', completed: false };
+        const nextState: EvolutionState = {
+          ...prev,
+          videosHistory: {
+            ...prev.videosHistory,
+            [dateKey]: {
+              ...day,
+              slots: {
+                ...day.slots,
+                [slotId]: { ...currentSlot, title },
+              },
+            },
+          },
+        };
+        stateRef.current = nextState;
+        return nextState;
+      });
+    },
+    []
+  );
+
   // Derived shared XP & physical stats
   const xp = computeXpBreakdown(state);
   const levelProgress = getLevelForXp(xp.total);
@@ -926,29 +1060,39 @@ export default function App() {
             })}
           </nav>
 
-          <button
-            type="button"
-            onClick={handleToggleSound}
-            aria-pressed={state.soundEnabled}
-            aria-label={state.soundEnabled ? 'Desativar sons' : 'Ativar sons'}
-            className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-2 rounded-xl px-3 sm:px-3.5 text-xs font-semibold shrink-0 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00FF88] ${
-              state.soundEnabled
-                ? 'btn-glow-secondary text-[#00FF88] border-[#00FF88]/45'
-                : 'btn-glow-icon text-[#A3B3A9]'
-            }`}
-          >
-            {state.soundEnabled ? (
-              <>
-                <Volume2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="hidden sm:inline">Sons ativos</span>
-              </>
-            ) : (
-              <>
-                <VolumeX className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="hidden sm:inline">Som desligado</span>
-              </>
-            )}
-          </button>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div
+              title="Reinício automático das metas diárias à meia-noite (XP e nível preservados)"
+              className="hidden lg:inline-flex items-center gap-1.5 rounded-xl border border-[#34D399]/22 bg-[#0b1510]/65 px-3 py-2 text-[11px] font-mono-num text-[#A3B3A9] whitespace-nowrap"
+            >
+              <Clock className="h-3.5 w-3.5 text-[#34D399]" aria-hidden="true" />
+              <span>Reset em {countdown}</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleToggleSound}
+              aria-pressed={state.soundEnabled}
+              aria-label={state.soundEnabled ? 'Desativar sons' : 'Ativar sons'}
+              className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-2 rounded-xl px-3 sm:px-3.5 text-xs font-semibold shrink-0 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00FF88] ${
+                state.soundEnabled
+                  ? 'btn-glow-secondary text-[#00FF88] border-[#00FF88]/45'
+                  : 'btn-glow-icon text-[#A3B3A9]'
+              }`}
+            >
+              {state.soundEnabled ? (
+                <>
+                  <Volume2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="hidden sm:inline">Sons ativos</span>
+                </>
+              ) : (
+                <>
+                  <VolumeX className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="hidden sm:inline">Som desligado</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -989,46 +1133,58 @@ export default function App() {
                   <div className="glass-panel mt-8 rounded-2xl p-5">
                     <div className="flex items-center justify-between gap-4">
                       <div>
-                        <p className="text-xs text-[#A3B3A9]">Nível geral</p>
+                        <p className="text-xs text-[#A3B3A9]">
+                          Nível geral ·{' '}
+                          <span style={{ color: levelProgress.current.accent }}>
+                            {levelProgress.current.tierName}
+                          </span>
+                        </p>
                         <p className="mt-1 font-display text-xl font-bold text-[#F4F7F4]">
-                          Nível {levelProgress.current.code}{' '}
+                          Nível {levelProgress.current.level}{' '}
+                          <span className="font-mono-num text-sm text-[#A3B3A9]">/ 33</span>{' '}
                           <span className="font-sans font-normal text-[#34D399]/35">·</span>{' '}
-                          <span className="text-[#00FF88]">{levelProgress.current.title}</span>
+                          <span style={{ color: levelProgress.current.accent }}>
+                            {levelProgress.current.title}
+                          </span>
                         </p>
                       </div>
                       <div className="text-right">
                         <p className="text-xs text-[#A3B3A9]">XP total</p>
-                        <p className="mt-1 font-mono-num text-xl font-bold text-[#F4F7F4]">
+                        <p
+                          className="mt-1 font-mono-num text-xl font-bold text-[#FEF08A]"
+                          style={{ textShadow: '0 0 14px rgba(250, 204, 21, 0.35)' }}
+                        >
                           {formatNumber(xp.total)}{' '}
-                          <span className="text-xs font-medium text-[#A3B3A9]">XP</span>
+                          <span className="text-xs font-medium text-[#FACC15]/85">XP</span>
                         </p>
                       </div>
                     </div>
 
-                    <div className="evo-progress-track mt-4 h-2 w-full overflow-hidden rounded-full">
+                    <div className="evo-progress-track mt-4 h-2.5 w-full overflow-hidden rounded-full">
                       <div
-                        className="h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] evo-neon-bar-glow"
+                        className="evo-xp-bar-fill h-full origin-left rounded-full transition-[width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
                         style={{
-                          background:
-                            'linear-gradient(90deg, #10B981 0%, #34D399 50%, #00FF88 100%)',
-                          transform: `scaleX(${levelProgress.progressPercent / 100})`,
+                          width: `${Math.max(xp.total > 0 ? 3 : 0, levelProgress.progressPercent)}%`,
                         }}
                       />
                     </div>
-                    <div className="mt-2 flex items-center justify-between gap-2 text-xs text-[#A3B3A9]">
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#A3B3A9]">
                       {levelProgress.next ? (
                         <>
                           <span>
-                            Próximo: Nível {levelProgress.next.code} · {levelProgress.next.title}
+                            Próximo: Nível {levelProgress.next.level} · {levelProgress.next.title}
                           </span>
-                          <span className="font-mono-num">
-                            Faltam {formatNumber(levelProgress.xpNeededForNext ?? 0)} XP
+                          <span className="font-mono-num text-[#FEF08A]/90 font-semibold">
+                            {formatNumber(levelProgress.xpIntoLevel)} /{' '}
+                            {formatNumber(levelProgress.xpForLevelSpan)} XP ({levelProgress.progressPercent}%)
                           </span>
                         </>
                       ) : (
                         <>
                           <span>Nível máximo alcançado</span>
-                          <span className="font-mono-num text-[#00FF88]">Elite</span>
+                          <span className="font-mono-num text-[#FACC15] font-semibold">
+                            Ápice 33
+                          </span>
                         </>
                       )}
                     </div>
@@ -1212,6 +1368,15 @@ export default function App() {
             onUpdateExchangeRates={handleUpdateExchangeRates}
           />
         )}
+
+        {activeTab === 'videos' && (
+          <VideosSection
+            videosHistory={state.videosHistory}
+            totalVideosXp={xp.videos}
+            onToggleVideoSlot={handleToggleVideoSlot}
+            onUpdateVideoTitle={handleUpdateVideoTitle}
+          />
+        )}
       </main>
 
       {/* Footer */}
@@ -1241,7 +1406,7 @@ export default function App() {
         aria-label="Navegação móvel"
         className="glass-nav-bottom md:hidden fixed bottom-0 left-0 right-0 z-30"
       >
-        <div className="grid grid-cols-5 h-16">
+        <div className="grid grid-cols-6 h-16">
           {NAV_ITEMS.map((item) => {
             const isActive = activeTab === item.id;
             const Icon =
@@ -1253,7 +1418,9 @@ export default function App() {
                     ? Brain
                     : item.id === 'hydration'
                       ? Droplets
-                      : TrendingUp;
+                      : item.id === 'videos'
+                        ? Clapperboard
+                        : TrendingUp;
             return (
               <button
                 key={item.id}
@@ -1263,7 +1430,7 @@ export default function App() {
                   isActive ? 'text-[#00FF88]' : 'text-[#A3B3A9]'
                 }`}
               >
-                <Icon className="h-5 w-5" aria-hidden="true" />
+                <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
                 <span className="text-[10px] font-semibold tracking-tight">{item.shortLabel}</span>
               </button>
             );
@@ -1289,7 +1456,26 @@ export default function App() {
         </div>
       )}
 
-      {/* Celebratory Level-Up Modal (automatic across all 4 pillars) */}
+      {/* Floating Golden XP Gain Popups */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-20 z-50 flex flex-col items-center gap-2"
+      >
+        {xpPopups.map((popup) => (
+          <div
+            key={popup.id}
+            className="animate-evo-xp-popup absolute left-1/2 font-mono-num text-xl sm:text-2xl font-extrabold tracking-tight text-[#FEF08A]"
+            style={{
+              textShadow:
+                '0 0 12px rgba(250, 204, 21, 0.95), 0 0 28px rgba(245, 158, 11, 0.72), 0 2px 6px rgba(0,0,0,0.85)',
+            }}
+          >
+            +{popup.amount} XP
+          </div>
+        ))}
+      </div>
+
+      {/* Celebratory Level-Up Modal (automatic across all 5 pillars) */}
       <LevelUpModal
         level={levelUpModalLevel}
         xp={xp}

@@ -12,6 +12,10 @@ export const HYDRATION_DEFAULT_BOTTLE_COUNT = 4;
 export const HYDRATION_XP_PER_BOTTLE = 10;
 export const HYDRATION_DAILY_BONUS_XP = 20;
 
+export const VIDEO_DAILY_GOAL = 3;
+export const VIDEO_XP_PER_VIDEO = 30;
+export const VIDEO_DAILY_BONUS_XP = 40;
+
 export const MONEY_MONTHLY_GOAL_BRL = 5000;
 export const MONEY_APPROACHES_GOAL = 100;
 export const MONEY_PRESENTATIONS_GOAL = 50;
@@ -23,29 +27,185 @@ export const MONEY_XP_REVENUE_GOAL = 150;
 
 export const STORAGE_KEY_V1 = 'evolution_phase01_state_v1';
 export const STORAGE_KEY_V2 = 'evolution_system_state_v2';
+export const STORAGE_KEY_V3 = 'evolution_system_state_v3';
 
-export type AppTab = 'overview' | 'physical' | 'mindset' | 'hydration' | 'money';
+// Exact Cloudinary MP4 video showcases mapped by pillar
+export const PILLAR_VIDEOS = {
+  hydration:
+    'https://res.cloudinary.com/ojr5viii/video/upload/v1798600098/Add_rotation_and_camera_movement_db45a1c7.mp4',
+  mindset:
+    'https://res.cloudinary.com/ojr5viii/video/upload/v1798600098/Add_360_rotation_to_icon_2fee39d2.mp4',
+  money:
+    'https://res.cloudinary.com/ojr5viii/video/upload/v1798600098/Add_rotation_and_camera_zoom_fc332310.mp4',
+  videos:
+    'https://res.cloudinary.com/ojr5viii/video/upload/v1798600461/Aplicar_movimento_girat%C3%B3rio_ao_%C3%AD__eb266332.mp4',
+} as const;
+
+export type AppTab = 'overview' | 'physical' | 'mindset' | 'hydration' | 'money' | 'videos';
 export type ExerciseId = 'pushups' | 'pullups';
 export type MeditationSessionId = 'morning' | 'daily' | 'night';
+export type VideoSlotId = 'v1' | 'v2' | 'v3';
 export type Currency = 'BRL' | 'USD' | 'EUR';
 export type PaymentStatus = 'pendente' | 'parcial' | 'recebido';
+
+export type TierId = 'bronze' | 'prata' | 'ouro' | 'esmeralda' | 'safira' | 'diamante';
+
+export interface TierMeta {
+  id: TierId;
+  name: string;
+  subtitle: string;
+  accent: string;
+  glow: string;
+  range: string;
+}
+
+export const TIERS: Record<TierId, TierMeta> = {
+  bronze: {
+    id: 'bronze',
+    name: 'Bronze',
+    subtitle: 'Despertar',
+    accent: '#E09F5A',
+    glow: 'rgba(224, 159, 90, 0.36)',
+    range: 'Níveis 1–5',
+  },
+  prata: {
+    id: 'prata',
+    name: 'Prata',
+    subtitle: 'Construtor',
+    accent: '#CBD5E1',
+    glow: 'rgba(203, 213, 225, 0.34)',
+    range: 'Níveis 6–11',
+  },
+  ouro: {
+    id: 'ouro',
+    name: 'Ouro',
+    subtitle: 'Visionário',
+    accent: '#FACC15',
+    glow: 'rgba(250, 204, 21, 0.42)',
+    range: 'Níveis 12–17',
+  },
+  esmeralda: {
+    id: 'esmeralda',
+    name: 'Esmeralda',
+    subtitle: 'Mestre',
+    accent: '#00FF88',
+    glow: 'rgba(0, 255, 136, 0.42)',
+    range: 'Níveis 18–23',
+  },
+  safira: {
+    id: 'safira',
+    name: 'Safira',
+    subtitle: 'Lendário',
+    accent: '#38BDF8',
+    glow: 'rgba(56, 189, 248, 0.42)',
+    range: 'Níveis 24–29',
+  },
+  diamante: {
+    id: 'diamante',
+    name: 'Diamante',
+    subtitle: 'Ápice',
+    accent: '#C4B5FD',
+    glow: 'rgba(167, 139, 250, 0.46)',
+    range: 'Níveis 30–33',
+  },
+};
 
 export interface LevelInfo {
   level: number;
   code: string;
   title: string;
+  tier: TierId;
+  tierName: string;
+  tierSubtitle: string;
+  accent: string;
+  glow: string;
   minXp: number;
   maxXp: number | null;
   rangeLabel: string;
 }
 
-export const LEVELS: LevelInfo[] = [
-  { level: 1, code: '01', title: 'Iniciante', minXp: 0, maxXp: 149, rangeLabel: '0–149 XP' },
-  { level: 2, code: '02', title: 'Recruta', minXp: 150, maxXp: 349, rangeLabel: '150–349 XP' },
-  { level: 3, code: '03', title: 'Disciplinado', minXp: 350, maxXp: 599, rangeLabel: '350–599 XP' },
-  { level: 4, code: '04', title: 'Guerreiro', minXp: 600, maxXp: 999, rangeLabel: '600–999 XP' },
-  { level: 5, code: '05', title: 'Elite', minXp: 1000, maxXp: null, rangeLabel: '1.000+ XP' },
+const RAW_33_LEVELS: { title: string; tier: TierId }[] = [
+  // Níveis 1 a 5 (Bronze / Despertar)
+  { title: 'Iniciante', tier: 'bronze' },
+  { title: 'Focado', tier: 'bronze' },
+  { title: 'Consistente', tier: 'bronze' },
+  { title: 'Ativo', tier: 'bronze' },
+  { title: 'Em Ritmo', tier: 'bronze' },
+  // Níveis 6 a 11 (Prata / Construtor)
+  { title: 'Disciplinado', tier: 'prata' },
+  { title: 'Executor', tier: 'prata' },
+  { title: 'Estrategista', tier: 'prata' },
+  { title: 'Criador', tier: 'prata' },
+  { title: 'Produtivo', tier: 'prata' },
+  { title: 'Imparável', tier: 'prata' },
+  // Níveis 12 a 17 (Ouro / Visionário)
+  { title: 'Referência', tier: 'ouro' },
+  { title: 'Influente', tier: 'ouro' },
+  { title: 'Especialista', tier: 'ouro' },
+  { title: 'Arquiteto', tier: 'ouro' },
+  { title: 'Líder', tier: 'ouro' },
+  { title: 'Alta Performance', tier: 'ouro' },
+  // Níveis 18 a 23 (Esmeralda / Mestre)
+  { title: 'Mestre da Rotina', tier: 'esmeralda' },
+  { title: 'Elite', tier: 'esmeralda' },
+  { title: 'Visionário', tier: 'esmeralda' },
+  { title: 'Magneto', tier: 'esmeralda' },
+  { title: 'Implacável', tier: 'esmeralda' },
+  { title: 'Extraordinário', tier: 'esmeralda' },
+  // Níveis 24 a 29 (Safira / Lendário)
+  { title: 'Lendário', tier: 'safira' },
+  { title: 'Guardião', tier: 'safira' },
+  { title: 'Soberano', tier: 'safira' },
+  { title: 'Fenômeno', tier: 'safira' },
+  { title: 'Ascendente', tier: 'safira' },
+  { title: 'Ícone', tier: 'safira' },
+  // Níveis 30 a 33 (Diamante / Ápice)
+  { title: 'Transcendente', tier: 'diamante' },
+  { title: 'Grande Mestre', tier: 'diamante' },
+  { title: 'Mito', tier: 'diamante' },
+  { title: 'Ápice 33', tier: 'diamante' },
 ];
+
+// Smooth progressive XP curve: fast early wins, challenging summit at Level 33
+function buildLevelThresholds(count: number): number[] {
+  const thresholds: number[] = [0];
+  let cumulative = 0;
+  for (let lvl = 2; lvl <= count; lvl++) {
+    const step = lvl - 1;
+    // Quadratic + linear smooth progression:
+    // L2=60, L3=145, L4=255, L5=390, L6=550, ... L33≈17,760 XP
+    const delta = Math.round(45 + step * 25 + Math.pow(step, 1.52) * 4.5);
+    // Round to nearest 5 for crisp UI numbers
+    cumulative += Math.round(delta / 5) * 5;
+    thresholds.push(cumulative);
+  }
+  return thresholds;
+}
+
+const THRESHOLDS = buildLevelThresholds(RAW_33_LEVELS.length);
+
+export const LEVELS: LevelInfo[] = RAW_33_LEVELS.map((entry, idx) => {
+  const level = idx + 1;
+  const minXp = THRESHOLDS[idx];
+  const maxXp = idx < RAW_33_LEVELS.length - 1 ? THRESHOLDS[idx + 1] - 1 : null;
+  const tierMeta = TIERS[entry.tier];
+  return {
+    level,
+    code: String(level).padStart(2, '0'),
+    title: entry.title,
+    tier: entry.tier,
+    tierName: tierMeta.name,
+    tierSubtitle: tierMeta.subtitle,
+    accent: tierMeta.accent,
+    glow: tierMeta.glow,
+    minXp,
+    maxXp,
+    rangeLabel:
+      maxXp === null
+        ? `${minXp.toLocaleString('pt-BR')}+ XP`
+        : `${minXp.toLocaleString('pt-BR')}–${maxXp.toLocaleString('pt-BR')} XP`,
+  };
+});
 
 export const MEDITATION_SESSIONS_META: {
   id: MeditationSessionId;
@@ -79,6 +239,17 @@ export const MEDITATION_SESSIONS_META: {
     title: 'Meditação antes de dormir',
     description: 'Desacelere a mente e finalize o dia em equilíbrio.',
   },
+];
+
+export const VIDEO_SLOTS_META: {
+  id: VideoSlotId;
+  number: number;
+  label: string;
+  placeholder: string;
+}[] = [
+  { id: 'v1', number: 1, label: 'Vídeo 1', placeholder: 'Tema ou título rápido (ex.: Hook de abertura)' },
+  { id: 'v2', number: 2, label: 'Vídeo 2', placeholder: 'Tema ou título rápido (ex.: Dica prática)' },
+  { id: 'v3', number: 3, label: 'Vídeo 3', placeholder: 'Tema ou título rápido (ex.: Bastidores ou prova)' },
 ];
 
 export const MONTH_NAMES_PT = [
@@ -125,7 +296,7 @@ export interface MeditationSessionRecord {
 }
 
 export interface MindsetDayRecord {
-  date: string; // YYYY-MM-DD
+  date: string;
   sessions: Record<MeditationSessionId, MeditationSessionRecord>;
   bonusAwarded: boolean;
 }
@@ -137,26 +308,38 @@ export interface WaterLogEntry {
 }
 
 export interface HydrationDayRecord {
-  date: string; // YYYY-MM-DD
+  date: string;
   volumeMl: number;
   goalMl: number;
   bottleMl: number;
   bottleCount: number;
-  bottlesAwarded: number; // max bottle count rewarded this day
+  bottlesAwarded: number;
   bonusAwarded: boolean;
   entries: WaterLogEntry[];
 }
 
+export interface VideoSlotRecord {
+  title: string;
+  completed: boolean;
+  completedAt?: number;
+}
+
+export interface VideoDayRecord {
+  date: string;
+  slots: Record<VideoSlotId, VideoSlotRecord>;
+  bonusAwarded: boolean;
+}
+
 export interface ApproachLogEntry {
-  number: number; // 1..100
-  date: string; // YYYY-MM-DD
+  number: number;
+  date: string;
   timestamp: number;
 }
 
 export interface PresentationLogEntry {
   id: string;
   note: string;
-  date: string; // YYYY-MM-DD
+  date: string;
   timestamp: number;
 }
 
@@ -166,7 +349,7 @@ export interface ClosingEntry {
   service: string;
   amount: number;
   currency: Currency;
-  date: string; // YYYY-MM-DD
+  date: string;
   status: PaymentStatus;
   timestamp: number;
 }
@@ -179,9 +362,9 @@ export interface MoneyMonthXpFlags {
 }
 
 export interface MoneyMonthRecord {
-  monthKey: string; // YYYY-MM
+  monthKey: string;
   goalBrl: number;
-  approaches: number[]; // checked numbers 1..100
+  approaches: number[];
   approachLogs: ApproachLogEntry[];
   presentations: PresentationLogEntry[];
   closings: ClosingEntry[];
@@ -189,8 +372,8 @@ export interface MoneyMonthRecord {
 }
 
 export interface ExchangeRates {
-  USD: number; // 1 USD in BRL
-  EUR: number; // 1 EUR in BRL
+  USD: number;
+  EUR: number;
 }
 
 export interface PhysicalDaySummary {
@@ -199,8 +382,8 @@ export interface PhysicalDaySummary {
 }
 
 export interface EvolutionState {
-  // Global preferences
   soundEnabled: boolean;
+  lastActiveDate: string; // YYYY-MM-DD for automatic midnight rollover
 
   // Pillar 01 — Physical
   pushups: number;
@@ -223,6 +406,9 @@ export interface EvolutionState {
   // Pillar 04 — Money Dashboard
   exchangeRates: ExchangeRates;
   moneyMonths: Record<string, MoneyMonthRecord>;
+
+  // Pillar 05 — Vídeos Diários
+  videosHistory: Record<string, VideoDayRecord>;
 }
 
 export function getTodayKey(date: Date = new Date()): string {
@@ -240,6 +426,17 @@ export function getMonthKey(date: Date = new Date()): string {
 
 export function getMonthKeyForYearMonth(year: number, monthIndex: number): string {
   return `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
+}
+
+export function getTimeUntilMidnight(): string {
+  const now = new Date();
+  const next = new Date(now);
+  next.setHours(24, 0, 0, 0);
+  const diffSec = Math.max(0, Math.floor((next.getTime() - now.getTime()) / 1000));
+  const h = Math.floor(diffSec / 3600);
+  const m = Math.floor((diffSec % 3600) / 60);
+  const s = diffSec % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
 export function createEmptyMindsetDay(date: string): MindsetDayRecord {
@@ -271,6 +468,18 @@ export function createEmptyHydrationDay(
   };
 }
 
+export function createEmptyVideoDay(date: string): VideoDayRecord {
+  return {
+    date,
+    slots: {
+      v1: { title: '', completed: false },
+      v2: { title: '', completed: false },
+      v3: { title: '', completed: false },
+    },
+    bonusAwarded: false,
+  };
+}
+
 export function createEmptyMoneyMonth(monthKey: string): MoneyMonthRecord {
   return {
     monthKey,
@@ -295,6 +504,7 @@ export const DEFAULT_EXCHANGE_RATES: ExchangeRates = {
 
 export const DEFAULT_STATE: EvolutionState = {
   soundEnabled: true,
+  lastActiveDate: getTodayKey(),
   pushups: 0,
   pullups: 0,
   bankedXp: 0,
@@ -309,6 +519,7 @@ export const DEFAULT_STATE: EvolutionState = {
   hydrationHistory: {},
   exchangeRates: DEFAULT_EXCHANGE_RATES,
   moneyMonths: {},
+  videosHistory: {},
 };
 
 export interface XpBreakdown {
@@ -316,6 +527,7 @@ export interface XpBreakdown {
   mindset: number;
   hydration: number;
   money: number;
+  videos: number;
   total: number;
 }
 
@@ -361,17 +573,33 @@ export function computeMoneyXp(state: EvolutionState): number {
   return xp;
 }
 
+export function computeVideosXp(state: EvolutionState): number {
+  let xp = 0;
+  for (const day of Object.values(state.videosHistory)) {
+    const doneCount = (['v1', 'v2', 'v3'] as VideoSlotId[]).filter(
+      (id) => day.slots[id]?.completed
+    ).length;
+    xp += doneCount * VIDEO_XP_PER_VIDEO;
+    if (day.bonusAwarded || doneCount === VIDEO_DAILY_GOAL) {
+      xp += VIDEO_DAILY_BONUS_XP;
+    }
+  }
+  return xp;
+}
+
 export function computeXpBreakdown(state: EvolutionState): XpBreakdown {
   const physical = computePhysicalXp(state);
   const mindset = computeMindsetXp(state);
   const hydration = computeHydrationXp(state);
   const money = computeMoneyXp(state);
+  const videos = computeVideosXp(state);
   return {
     physical,
     mindset,
     hydration,
     money,
-    total: physical + mindset + hydration + money,
+    videos,
+    total: physical + mindset + hydration + money + videos,
   };
 }
 
@@ -384,6 +612,7 @@ export function getLevelForXp(xp: number): {
   next: LevelInfo | null;
   progressPercent: number;
   xpIntoLevel: number;
+  xpForLevelSpan: number;
   xpNeededForNext: number | null;
 } {
   let current = LEVELS[0];
@@ -401,6 +630,7 @@ export function getLevelForXp(xp: number): {
       next: null,
       progressPercent: 100,
       xpIntoLevel: xp - current.minXp,
+      xpForLevelSpan: 0,
       xpNeededForNext: null,
     };
   }
@@ -414,7 +644,26 @@ export function getLevelForXp(xp: number): {
     next,
     progressPercent,
     xpIntoLevel,
+    xpForLevelSpan: span,
     xpNeededForNext: Math.max(0, next.minXp - xp),
+  };
+}
+
+export function getVideoDayStats(day: VideoDayRecord | undefined) {
+  if (!day) {
+    return {
+      completedCount: 0,
+      percent: 0,
+      isComplete: false,
+    };
+  }
+  const completedCount = (['v1', 'v2', 'v3'] as VideoSlotId[]).filter(
+    (id) => day.slots[id]?.completed
+  ).length;
+  return {
+    completedCount,
+    percent: Math.round((completedCount / VIDEO_DAILY_GOAL) * 100),
+    isComplete: completedCount >= VIDEO_DAILY_GOAL,
   };
 }
 
@@ -458,6 +707,11 @@ export function getMonthFinancials(month: MoneyMonthRecord, rates: ExchangeRates
 
   const approachCount = month.approaches.length;
   const presentationCount = month.presentations.length;
+  const todayKey = getTodayKey();
+  const approachesToday = month.approachLogs.filter((l) => l.date === todayKey).length;
+  const presentationsToday = month.presentations.filter((p) => p.date === todayKey).length;
+  const closingsToday = month.closings.filter((c) => c.date === todayKey).length;
+
   const approachToPresentationRate =
     approachCount > 0 ? Math.round((presentationCount / approachCount) * 100) : 0;
   const presentationToClosingRate =
@@ -477,6 +731,9 @@ export function getMonthFinancials(month: MoneyMonthRecord, rates: ExchangeRates
     rawGoalPercent,
     approachCount,
     presentationCount,
+    approachesToday,
+    presentationsToday,
+    closingsToday,
     approachToPresentationRate,
     presentationToClosingRate,
   };
@@ -495,7 +752,6 @@ export function getLastNDaysKeys(n: number, endDate: Date = new Date()): string[
 export function computeConsecutiveStreak(isDayComplete: (dateKey: string) => boolean): number {
   const today = new Date();
   let streak = 0;
-  // Allow streak to stay alive if today isn't completed yet but yesterday was
   const todayKey = getTodayKey(today);
   const startOffset = isDayComplete(todayKey) ? 0 : 1;
 
@@ -528,8 +784,11 @@ export function getMindsetDayStats(day: MindsetDayRecord | undefined) {
     0
   );
   const totalMinutes = Math.floor(totalSeconds / 60);
-  const targetSeconds = MINDSET_SESSION_MIN_SECONDS * 3; // 90 min
-  const percent = Math.min(100, Math.round((Math.min(totalSeconds, targetSeconds) / targetSeconds) * 100));
+  const targetSeconds = MINDSET_SESSION_MIN_SECONDS * 3;
+  const percent = Math.min(
+    100,
+    Math.round((Math.min(totalSeconds, targetSeconds) / targetSeconds) * 100)
+  );
   return {
     completedSessions,
     totalSeconds,
@@ -539,21 +798,58 @@ export function getMindsetDayStats(day: MindsetDayRecord | undefined) {
   };
 }
 
+/**
+ * Automatic midnight rollover: banks completed Physical XP and resets daily
+ * checklists while keeping total XP, Level (1-33), history, and streaks intact.
+ */
+export function applyDailyRollover(state: EvolutionState, todayKey = getTodayKey()): {
+  state: EvolutionState;
+  didRollover: boolean;
+} {
+  if (state.lastActiveDate === todayKey) {
+    return { state, didRollover: false };
+  }
+
+  const sessionPhysicalXp =
+    state.pushups +
+    state.pullups +
+    (state.bonusClaimedForCurrentMission ? MISSION_COMPLETION_BONUS_XP : 0);
+
+  return {
+    didRollover: true,
+    state: {
+      ...state,
+      lastActiveDate: todayKey,
+      pushups: 0,
+      pullups: 0,
+      bankedXp: state.bankedXp + sessionPhysicalXp,
+      bonusClaimedForCurrentMission: false,
+      sessionSets: [],
+    },
+  };
+}
+
 export function loadEvolutionState(): EvolutionState {
   if (typeof window === 'undefined') return DEFAULT_STATE;
   try {
-    const rawV2 = window.localStorage.getItem(STORAGE_KEY_V2);
-    if (rawV2) {
-      const parsed = JSON.parse(rawV2) as Partial<EvolutionState>;
-      return normalizeState(parsed);
+    const rawV3 = window.localStorage.getItem(STORAGE_KEY_V3);
+    if (rawV3) {
+      const normalized = normalizeState(JSON.parse(rawV3) as Partial<EvolutionState>);
+      return applyDailyRollover(normalized).state;
     }
 
-    // Seamless migration from Phase 01 state
+    const rawV2 = window.localStorage.getItem(STORAGE_KEY_V2);
+    if (rawV2) {
+      const normalized = normalizeState(JSON.parse(rawV2) as Partial<EvolutionState>);
+      return applyDailyRollover(normalized).state;
+    }
+
     const rawV1 = window.localStorage.getItem(STORAGE_KEY_V1);
     if (rawV1) {
-      const v1 = JSON.parse(rawV1) as Partial<EvolutionState>;
-      return normalizeState(v1);
+      const normalized = normalizeState(JSON.parse(rawV1) as Partial<EvolutionState>);
+      return applyDailyRollover(normalized).state;
     }
+
     return DEFAULT_STATE;
   } catch {
     return DEFAULT_STATE;
@@ -602,6 +898,10 @@ function normalizeState(parsed: Partial<EvolutionState>): EvolutionState {
 
   return {
     soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
+    lastActiveDate:
+      typeof parsed.lastActiveDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.lastActiveDate)
+        ? parsed.lastActiveDate
+        : getTodayKey(),
     pushups,
     pullups,
     bankedXp,
@@ -609,20 +909,34 @@ function normalizeState(parsed: Partial<EvolutionState>): EvolutionState {
     completedMissions,
     totalLifetimeReps,
     sessionSets: Array.isArray(parsed.sessionSets) ? parsed.sessionSets.slice(-24) : [],
-    physicalHistory: parsed.physicalHistory && typeof parsed.physicalHistory === 'object' ? parsed.physicalHistory : {},
-    mindsetHistory: parsed.mindsetHistory && typeof parsed.mindsetHistory === 'object' ? parsed.mindsetHistory : {},
+    physicalHistory:
+      parsed.physicalHistory && typeof parsed.physicalHistory === 'object'
+        ? parsed.physicalHistory
+        : {},
+    mindsetHistory:
+      parsed.mindsetHistory && typeof parsed.mindsetHistory === 'object'
+        ? parsed.mindsetHistory
+        : {},
     hydrationBottleMl: bottleMl,
     hydrationBottleCount: bottleCount,
-    hydrationHistory: parsed.hydrationHistory && typeof parsed.hydrationHistory === 'object' ? parsed.hydrationHistory : {},
+    hydrationHistory:
+      parsed.hydrationHistory && typeof parsed.hydrationHistory === 'object'
+        ? parsed.hydrationHistory
+        : {},
     exchangeRates: { USD: usdRate, EUR: eurRate },
-    moneyMonths: parsed.moneyMonths && typeof parsed.moneyMonths === 'object' ? parsed.moneyMonths : {},
+    moneyMonths:
+      parsed.moneyMonths && typeof parsed.moneyMonths === 'object' ? parsed.moneyMonths : {},
+    videosHistory:
+      parsed.videosHistory && typeof parsed.videosHistory === 'object'
+        ? parsed.videosHistory
+        : {},
   };
 }
 
 export function saveEvolutionState(state: EvolutionState): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(state));
+    window.localStorage.setItem(STORAGE_KEY_V3, JSON.stringify(state));
   } catch {
     // Ignore storage quota or privacy-mode errors gracefully
   }

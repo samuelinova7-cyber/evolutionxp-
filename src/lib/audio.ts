@@ -378,3 +378,57 @@ export function playWaterSound(enabled: boolean): void {
     volume: 0.05,
   });
 }
+
+/**
+ * Pop/blip brilhante ao marcar qualquer meta diária (vídeo, hidratação, etc.).
+ */
+export function playGoalPopSound(enabled: boolean): void {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+
+  const now = ctx.currentTime;
+  playTone(ctx, {
+    type: 'triangle',
+    startFreq: 620,
+    endFreq: 1120,
+    startTime: now,
+    duration: 0.09,
+    volume: 0.08,
+  });
+  playTone(ctx, {
+    type: 'sine',
+    startFreq: 1180,
+    endFreq: 1480,
+    startTime: now + 0.045,
+    duration: 0.11,
+    volume: 0.055,
+  });
+}
+
+/**
+ * Som duplo energizado ao concluir os 3/3 vídeos do dia.
+ */
+export function playTripleVideoCompleteSound(enabled: boolean): void {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+
+  const now = ctx.currentTime;
+  // Double energized burst
+  playTone(ctx, { type: 'triangle', startFreq: 523.25, endFreq: 783.99, startTime: now, duration: 0.14, volume: 0.085 });
+  playTone(ctx, { type: 'sine', startFreq: 659.25, endFreq: 1046.5, startTime: now + 0.11, duration: 0.16, volume: 0.085 });
+  // Celebratory sparkle tail
+  const tail = [783.99, 1046.5, 1318.5, 1567.98];
+  tail.forEach((freq, i) => {
+    playTone(ctx, {
+      type: i === tail.length - 1 ? 'sine' : 'triangle',
+      startFreq: freq,
+      startTime: now + 0.24 + i * 0.075,
+      duration: 0.42 - i * 0.04,
+      volume: 0.07,
+    });
+  });
+}

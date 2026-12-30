@@ -14,7 +14,9 @@ import {
   MINDSET_SESSION_MIN_SECONDS,
   MINDSET_XP_PER_SESSION,
   type MindsetDayRecord,
+  PILLAR_VIDEOS,
 } from '../lib/evolution';
+import { PillarVideoBadge } from './PillarVideoBadge';
 
 interface MindsetSectionProps {
   mindsetHistory: Record<string, MindsetDayRecord>;
@@ -173,23 +175,28 @@ export function MindsetSection({
           <span>Disciplina mental é evolução.</span>
         </div>
 
-        <div className="mt-3 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-          <div>
+        <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+          <div className="min-w-0">
             <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] font-extrabold leading-[1.05] tracking-tight text-[#F4F7F4]">
               MINDSET
             </h1>
             <p className="mt-2.5 text-base sm:text-[17px] text-[#A3B3A9]">
               Train your mind. Evolve yourself.
             </p>
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-mono-num text-[#A3B3A9]">
+              <span>+{MINDSET_XP_PER_SESSION} XP por sessão (30 min)</span>
+              <span aria-hidden="true">·</span>
+              <span>+{MINDSET_DAILY_BONUS_XP} XP bônus (3/3)</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-[#00FF88] font-semibold">120 XP / dia</span>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-mono-num text-[#A3B3A9]">
-            <span>+{MINDSET_XP_PER_SESSION} XP por sessão (30 min)</span>
-            <span aria-hidden="true">·</span>
-            <span>+{MINDSET_DAILY_BONUS_XP} XP bônus (3/3)</span>
-            <span aria-hidden="true">·</span>
-            <span className="text-[#00FF88] font-semibold">120 XP / dia</span>
-          </div>
+          <PillarVideoBadge
+            src={PILLAR_VIDEOS.mindset}
+            label="Meditação"
+            className="h-28 w-28 sm:h-32 sm:w-32 self-start sm:self-center"
+          />
         </div>
 
         {/* Daily Progress Panel */}
