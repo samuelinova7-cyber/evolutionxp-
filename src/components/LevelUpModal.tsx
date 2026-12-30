@@ -147,7 +147,7 @@ export function LevelUpModal({
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-1.5 border-t border-[#34D399]/18 pt-2.5 font-mono-num text-[#A3B3A9]">
               <span>
-                Physical: <strong className="text-[#F4F7F4]">{xp.physical}</strong>
+                Physical: <strong className="text-[#F4F7F4]">{xp.physical + xp.squats}</strong>
               </span>
               <span>
                 Mindset: <strong className="text-[#F4F7F4]">{xp.mindset}</strong>
@@ -160,9 +160,6 @@ export function LevelUpModal({
               </span>
               <span>
                 Vídeos: <strong className="text-[#F4F7F4]">{xp.videos}</strong>
-              </span>
-              <span>
-                Agach.: <strong className="text-[#F4F7F4]">{xp.squats}</strong>
               </span>
             </div>
             {nextLevel && xpNeededForNext !== null && (

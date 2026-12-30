@@ -72,6 +72,13 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
   const squatsToday = state.squatsHistory[todayKey] ?? createEmptySquatDay(todayKey);
   const squatsStats = getSquatDayStats(squatsToday);
 
+  const combinedPhysicalGoal = TOTAL_MISSION_GOAL + SQUAT_TOTAL_GOAL;
+  const combinedPhysicalDone = physicalReps + squatsStats.totalReps;
+  const combinedPhysicalPct = Math.min(
+    100,
+    Math.round((combinedPhysicalDone / combinedPhysicalGoal) * 100)
+  );
+
   const last14Keys = getLastNDaysKeys(14);
 
   const pillars: {
@@ -87,10 +94,10 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
       id: 'physical',
       code: '01',
       name: 'PHYSICAL',
-      summary: 'Treinamento físico · Flexões e Barras',
-      percent: physicalPct,
-      metric: `${physicalReps} / ${TOTAL_MISSION_GOAL} reps`,
-      xpValue: xp.physical,
+      summary: 'Flexões, Barras e Agachamentos',
+      percent: combinedPhysicalPct,
+      metric: `${physicalReps}/${TOTAL_MISSION_GOAL} reps · ${squatsStats.totalReps}/${SQUAT_TOTAL_GOAL} agach.`,
+      xpValue: xp.physical + xp.squats,
     },
     {
       id: 'mindset',
@@ -128,25 +135,15 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
       metric: `${videosStats.completedCount} / ${VIDEO_DAILY_GOAL} vídeos hoje`,
       xpValue: xp.videos,
     },
-    {
-      id: 'squats',
-      code: '06',
-      name: 'AGACHAMENTOS',
-      summary: 'Perna direita, esquerda e duas pernas · 50+50+50',
-      percent: squatsStats.percent,
-      metric: `${squatsStats.totalReps} / ${SQUAT_TOTAL_GOAL} agachamentos`,
-      xpValue: xp.squats,
-    },
   ];
 
   const safeTotal = Math.max(1, xp.total);
   const breakdownItems = [
-    { label: 'Physical', value: xp.physical, color: '#00FF88' },
+    { label: 'Physical', value: xp.physical + xp.squats, color: '#00FF88' },
     { label: 'Mindset', value: xp.mindset, color: '#34D399' },
     { label: 'Hydration', value: xp.hydration, color: '#10B981' },
     { label: 'Money', value: xp.money, color: '#059669' },
     { label: 'Vídeos', value: xp.videos, color: '#FACC15' },
-    { label: 'Agachamentos', value: xp.squats, color: '#F59E0B' },
   ];
 
   return (
@@ -163,7 +160,7 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
           Evolução física, mental, criativa e financeira.
         </h1>
         <p className="mt-3 max-w-2xl text-base sm:text-[17px] leading-relaxed text-[#A3B3A9]">
-          Seis pilares integrados, um único saldo de experiência e progressão até o Nível 33.
+          Cinco pilares integrados, um único saldo de experiência e progressão até o Nível 33.
         </p>
 
         {/* Global Golden Luminous XP Card — Liquid Glass */}
@@ -273,10 +270,10 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
         </div>
       </section>
 
-      {/* Six Core Pillars (Interactive Blocks) */}
+      {/* Five Core Pillars (Interactive Blocks) */}
       <section aria-labelledby="pillars-heading" className="space-y-5">
         <h2 id="pillars-heading" className="font-display text-2xl font-bold text-[#F4F7F4]">
-          Os seis pilares
+          Os cinco pilares
         </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch">
@@ -337,7 +334,7 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
         </div>
       </section>
 
-      {/* Integrated 14-day Consistency Calendar (0/5 daily goals) */}
+      {/* Integrated 14-day Consistency Calendar (0/4 daily goals) */}
       <section aria-labelledby="consistency-heading" className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
           <div>
@@ -348,7 +345,7 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
               Calendário de consistência
             </h2>
             <p className="mt-1 text-sm text-[#A3B3A9]">
-              Últimos 14 dias combinando Physical, Agachamentos, Mindset, Hydration e Vídeos.
+              Últimos 14 dias combinando Physical (flexões, barras e agachamentos), Mindset, Hydration e Vídeos.
             </p>
           </div>
           <span className="text-xs font-mono-num text-[#A3B3A9]">
@@ -364,17 +361,12 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
               const hyd = state.hydrationHistory[key];
               const vid = getVideoDayStats(state.videosHistory[key]);
               const sq = getSquatDayStats(state.squatsHistory[key]);
-              const physDone = Boolean(phys?.completedMission);
+              const physDone = Boolean(phys?.completedMission) && sq.isComplete;
               const mindDone = mind.isComplete;
               const hydDone = Boolean(hyd && hyd.goalMl > 0 && hyd.volumeMl >= hyd.goalMl);
               const vidDone = vid.isComplete;
-              const sqDone = sq.isComplete;
               const score =
-                Number(physDone) +
-                Number(mindDone) +
-                Number(hydDone) +
-                Number(vidDone) +
-                Number(sqDone);
+                Number(physDone) + Number(mindDone) + Number(hydDone) + Number(vidDone);
               const anyActivity =
                 Boolean(phys && phys.reps > 0) ||
                 mind.totalSeconds > 0 ||
@@ -386,9 +378,9 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
               return (
                 <div
                   key={key}
-                  title={`${key}: ${score}/5 metas diárias completas`}
+                  title={`${key}: ${score}/4 metas diárias completas`}
                   className={`rounded-xl border p-2.5 flex flex-col items-center gap-1.5 text-center transition-colors ${
-                    score === 5
+                    score === 4
                       ? 'border-[#FACC15]/80 bg-[#FACC15]/20 shadow-[0_0_16px_rgba(250,204,21,0.3)]'
                       : score > 0
                         ? 'border-[#00FF88]/55 bg-[#00FF88]/16'
@@ -404,10 +396,10 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
                   </span>
                   <span
                     className={`font-mono-num text-[10px] ${
-                      score === 5 ? 'text-[#FEF08A] font-bold' : 'text-[#A3B3A9]'
+                      score === 4 ? 'text-[#FEF08A] font-bold' : 'text-[#A3B3A9]'
                     }`}
                   >
-                    {score}/5
+                    {score}/4
                   </span>
                 </div>
               );
@@ -424,7 +416,7 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
               Sistema de níveis (1 a 33)
             </h2>
             <p className="mt-1 text-sm text-[#A3B3A9]">
-              Seis patamares evolutivos alimentados por todos os seis pilares.
+              Seis patamares evolutivos alimentados por todos os cinco pilares.
             </p>
           </div>
           <span className="font-mono-num text-xs font-semibold text-[#FACC15]">

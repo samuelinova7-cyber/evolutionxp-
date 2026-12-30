@@ -49,7 +49,7 @@ export const PILLAR_VIDEOS = {
     'https://res.cloudinary.com/ojr5viii/video/upload/v1798600461/Aplicar_movimento_girat%C3%B3rio_ao_%C3%AD__eb266332.mp4',
 } as const;
 
-export type AppTab = 'overview' | 'physical' | 'squats' | 'mindset' | 'hydration' | 'money' | 'videos';
+export type AppTab = 'overview' | 'physical' | 'mindset' | 'hydration' | 'money' | 'videos';
 export type ExerciseId = 'pushups' | 'pullups';
 export type SquatBlockId = 'right' | 'left' | 'both';
 export type MeditationSessionId = 'morning' | 'daily' | 'night';

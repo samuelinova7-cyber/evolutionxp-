@@ -57,22 +57,24 @@ export function SquatsSection({
     (SQUAT_TOTAL_GOAL / SQUAT_REPS_PER_XP) + SQUAT_XP_PER_BLOCK_BONUS * 3 + SQUAT_DAILY_BONUS_XP;
 
   return (
-    <div className="space-y-10 sm:space-y-12">
-      {/* Header & Combined Daily Summary */}
-      <section className="pt-2">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#A3B3A9]">
-          <span className="font-semibold text-[#34D399]">Pilar 06</span>
-          <span aria-hidden="true">·</span>
-          <span>Força de membros inferiores · Meta 150 agachamentos/dia</span>
-        </div>
-
-        <div className="mt-3 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+    <div className="space-y-8 sm:space-y-10 border-t border-[#34D399]/18 pt-10 sm:pt-12">
+      {/* Embedded Header & Combined Daily Summary */}
+      <section aria-labelledby="squats-section-heading">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] font-extrabold leading-[1.05] tracking-tight text-[#F4F7F4]">
-              AGACHAMENTOS
-            </h1>
-            <p className="mt-2.5 text-base sm:text-[17px] text-[#A3B3A9]">
-              Base forte. Três séries de 50 para dominar o dia.
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#A3B3A9]">
+              <span className="font-mono-num font-bold text-[#34D399]">EXERCÍCIO 03</span>
+              <span aria-hidden="true">·</span>
+              <span>Membros inferiores · Meta 150 agachamentos/dia</span>
+            </div>
+            <h2
+              id="squats-section-heading"
+              className="mt-2 font-display text-2xl sm:text-3xl font-extrabold leading-tight tracking-tight text-[#F4F7F4]"
+            >
+              Agachamentos
+            </h2>
+            <p className="mt-1.5 text-sm sm:text-[15px] text-[#A3B3A9]">
+              Base forte junto com flexões e barras. Três séries de 50 para dominar o dia.
             </p>
           </div>
 

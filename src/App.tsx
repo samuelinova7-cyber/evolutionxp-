@@ -1,5 +1,4 @@
 import {
-  Activity,
   ArrowUpRight,
   Brain,
   Clapperboard,
@@ -63,6 +62,7 @@ import {
   formatNumber,
   getLevelForXp,
   getMonthFinancials,
+  getSquatDayStats,
   getTimeUntilMidnight,
   getTodayKey,
   type LevelInfo,
@@ -79,6 +79,7 @@ import {
   saveEvolutionState,
   SQUAT_BLOCK_GOAL,
   SQUAT_DAILY_BONUS_XP,
+  SQUAT_TOTAL_GOAL,
   SQUAT_XP_PER_BLOCK_BONUS,
   type SquatBlockId,
   TOTAL_MISSION_GOAL,
@@ -89,7 +90,6 @@ import {
 const NAV_ITEMS: { id: AppTab; label: string; shortLabel: string }[] = [
   { id: 'overview', label: 'Visão geral', shortLabel: 'Geral' },
   { id: 'physical', label: 'Physical', shortLabel: 'Físico' },
-  { id: 'squats', label: 'Agachamentos', shortLabel: 'Agach.' },
   { id: 'mindset', label: 'Mindset', shortLabel: 'Mente' },
   { id: 'hydration', label: 'Hydration', shortLabel: 'Água' },
   { id: 'money', label: 'Money', shortLabel: 'Money' },
@@ -1118,6 +1118,7 @@ export default function App() {
   const isMissionComplete = totalReps >= TOTAL_MISSION_GOAL;
   const hasActiveReps = totalReps > 0;
   const hasHistory = xp.total > 0 || state.completedMissions > 0;
+  const todaySquats = getSquatDayStats(state.squatsHistory[getTodayKey()]);
 
   return (
     <div className="min-h-dvh bg-[#050706] text-[#F4F7F4] relative overflow-x-clip">
@@ -1244,7 +1245,7 @@ export default function App() {
                       <span aria-hidden="true">·</span>
                       <span className="font-mono-num">Fase 01</span>
                       <span aria-hidden="true">·</span>
-                      <span className="font-mono-num">50 + 50</span>
+                      <span className="font-mono-num">50 + 50 + 150</span>
                     </div>
 
                     <PillarVideoBadge
@@ -1258,11 +1259,11 @@ export default function App() {
                     </h1>
 
                     <p className="mt-3 max-w-xl text-base sm:text-[17px] leading-relaxed text-[#A3B3A9]">
-                      Uma missão. Dois exercícios. Um objetivo. Complete{' '}
+                      Uma missão. Três exercícios. Um objetivo. Complete{' '}
                       <span className="font-mono-num font-semibold text-[#F4F7F4]">
-                        {TOTAL_MISSION_GOAL} repetições
+                        50 flexões, 50 barras e {SQUAT_TOTAL_GOAL} agachamentos
                       </span>{' '}
-                      divididas em quantas séries precisar.
+                      divididos em quantas séries precisar.
                     </p>
                   </div>
 
@@ -1351,16 +1352,6 @@ export default function App() {
 
               <div className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 <div className="glass-info rounded-2xl p-4 sm:p-5">
-                  <p className="text-xs text-[#A3B3A9]">Total realizado</p>
-                  <p className="mt-2 font-mono-num text-2xl sm:text-[26px] font-bold text-[#F4F7F4]">
-                    {totalReps}
-                    <span className="text-sm font-medium text-[#A3B3A9]">
-                      {' '}
-                      / {TOTAL_MISSION_GOAL}
-                    </span>
-                  </p>
-                </div>
-                <div className="glass-info rounded-2xl p-4 sm:p-5">
                   <p className="text-xs text-[#A3B3A9]">Flexões</p>
                   <p className="mt-2 font-mono-num text-2xl sm:text-[26px] font-bold text-[#F4F7F4]">
                     {state.pushups}
@@ -1372,6 +1363,13 @@ export default function App() {
                   <p className="mt-2 font-mono-num text-2xl sm:text-[26px] font-bold text-[#F4F7F4]">
                     {state.pullups}
                     <span className="text-sm font-medium text-[#A3B3A9]"> / {EXERCISE_GOAL}</span>
+                  </p>
+                </div>
+                <div className="glass-info rounded-2xl p-4 sm:p-5">
+                  <p className="text-xs text-[#A3B3A9]">Agachamentos</p>
+                  <p className="mt-2 font-mono-num text-2xl sm:text-[26px] font-bold text-[#F4F7F4]">
+                    {todaySquats.totalReps}
+                    <span className="text-sm font-medium text-[#A3B3A9]"> / {SQUAT_TOTAL_GOAL}</span>
                   </p>
                 </div>
                 <div className="glass-info rounded-2xl p-4 sm:p-5">
@@ -1461,6 +1459,16 @@ export default function App() {
                 </div>
               </div>
             </section>
+
+            {/* Agachamentos (150/dia) integrated inside Physical */}
+            <SquatsSection
+              squatsHistory={state.squatsHistory}
+              totalSquatsXp={xp.squats}
+              onAddSquats={handleAddSquats}
+              onUndoSquat={handleUndoSquat}
+              onCompleteBlock={handleCompleteSquatBlock}
+              onResetBlock={handleResetSquatBlock}
+            />
           </div>
         )}
 
@@ -1513,17 +1521,6 @@ export default function App() {
             onUpdateVideoTitle={handleUpdateVideoTitle}
           />
         )}
-
-        {activeTab === 'squats' && (
-          <SquatsSection
-            squatsHistory={state.squatsHistory}
-            totalSquatsXp={xp.squats}
-            onAddSquats={handleAddSquats}
-            onUndoSquat={handleUndoSquat}
-            onCompleteBlock={handleCompleteSquatBlock}
-            onResetBlock={handleResetSquatBlock}
-          />
-        )}
       </main>
 
       {/* Footer */}
@@ -1553,7 +1550,7 @@ export default function App() {
         aria-label="Navegação móvel"
         className="glass-nav-bottom md:hidden fixed bottom-0 left-0 right-0 z-30"
       >
-        <div className="grid grid-cols-7 h-16">
+        <div className="grid grid-cols-6 h-16">
           {NAV_ITEMS.map((item) => {
             const isActive = activeTab === item.id;
             const Icon =
@@ -1561,15 +1558,13 @@ export default function App() {
                 ? LayoutGrid
                 : item.id === 'physical'
                   ? Dumbbell
-                  : item.id === 'squats'
-                    ? Activity
-                    : item.id === 'mindset'
-                      ? Brain
-                      : item.id === 'hydration'
-                        ? Droplets
-                        : item.id === 'videos'
-                          ? Clapperboard
-                          : TrendingUp;
+                  : item.id === 'mindset'
+                    ? Brain
+                    : item.id === 'hydration'
+                      ? Droplets
+                      : item.id === 'videos'
+                        ? Clapperboard
+                        : TrendingUp;
             return (
               <button
                 key={item.id}
