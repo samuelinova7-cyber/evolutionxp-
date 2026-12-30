@@ -1,171 +1,459 @@
-import { useEffect, useRef, useState } from 'react';
-import { playStartupSound, unlockAudio } from '../lib/audio';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { playClickSound, playStartupSound, unlockAudio } from '../lib/audio';
 
 interface SplashScreenProps {
   soundEnabled: boolean;
   onComplete: () => void;
 }
 
-const LOADING_DURATION_MS = 3500;
-const COMPLETE_HOLD_MS = 320;
+const DOT_COUNT = 96;
+const RING_RADIUS = 92;
+const LOADING_DURATION_MS = 2800;
+const COMPLETE_HOLD_MS = 1350;
 const FADE_OUT_MS = 560;
+const DUST_COUNT = 190;
+
+interface DustParticle {
+  x: number;
+  y: number;
+  speedY: number;
+  swayAmp: number;
+  swayFreq: number;
+  phase: number;
+  size: number;
+  alpha: number;
+  color: string;
+}
 
 export function SplashScreen({ soundEnabled, onComplete }: SplashScreenProps) {
   const [progress, setProgress] = useState(0);
-  const [phase, setPhase] = useState<'enter' | 'loading' | 'fading'>('enter');
+  const [phase, setPhase] = useState<'loading' | 'ready' | 'fading'>('loading');
+  const [sweepActive, setSweepActive] = useState(false);
+
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const lightRef = useRef<HTMLDivElement | null>(null);
+  const dustCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const soundPlayedRef = useRef(false);
+  const exitingRef = useRef(false);
   const onCompleteRef = useRef(onComplete);
   const soundEnabledRef = useRef(soundEnabled);
+
+  // Pointer & idle light state kept outside React renders for smooth 60fps
+  const pointerActiveRef = useRef(false);
+  const touchReleaseTimerRef = useRef<number | undefined>(undefined);
+  const targetLightRef = useRef({ x: 50, y: 42 });
+  const currentLightRef = useRef({ x: 50, y: 42 });
+  const timersRef = useRef<number[]>([]);
 
   onCompleteRef.current = onComplete;
   soundEnabledRef.current = soundEnabled;
 
+  // Precompute 96 circle positions around radius 92 starting at 12 o'clock
+  const ringDots = useMemo(() => {
+    return Array.from({ length: DOT_COUNT }, (_, i) => {
+      const angle = -Math.PI / 2 + (i / DOT_COUNT) * Math.PI * 2;
+      return {
+        index: i,
+        cx: Math.cos(angle) * RING_RADIUS,
+        cy: Math.sin(angle) * RING_RADIUS,
+      };
+    });
+  }, []);
+
+  const triggerExit = (withClick = false) => {
+    if (exitingRef.current) return;
+    exitingRef.current = true;
+    unlockAudio();
+    if (withClick) playClickSound(soundEnabledRef.current);
+    setPhase('fading');
+    const id = window.setTimeout(() => {
+      onCompleteRef.current();
+    }, FADE_OUT_MS);
+    timersRef.current.push(id);
+  };
+
+  // Loading progress sequence + startup sound + diagonal shine sweep
   useEffect(() => {
-    const enterTimer = window.setTimeout(() => {
-      setPhase('loading');
-    }, 80);
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReduced) {
+      setProgress(100);
+      setPhase('ready');
+      return;
+    }
 
     const startTime = performance.now();
     let rafId = 0;
-    let holdTimer: number | undefined;
-    let doneTimer: number | undefined;
 
     const tick = (now: number) => {
       const elapsed = now - startTime;
       const linear = Math.min(1, elapsed / LOADING_DURATION_MS);
-      // Smooth progressive curve with subtle system-initialization pacing
-      const eased =
-        linear < 0.72
-          ? (linear / 0.72) * 0.76 + Math.sin((linear / 0.72) * Math.PI * 2) * 0.012
-          : 0.76 + ((linear - 0.72) / 0.28) * 0.24;
-      const clamped = Math.min(1, Math.max(0, linear >= 1 ? 1 : eased));
-      setProgress(Math.round(clamped * 100));
+      // Smooth progressive curve
+      const eased = 1 - Math.pow(1 - linear, 1.45);
+      const pct = Math.min(100, Math.round(eased * 100));
+      setProgress(pct);
+
+      if (eased >= 0.55) {
+        setPhase((curr) => (curr === 'loading' ? 'ready' : curr));
+      }
 
       if (linear < 1) {
         rafId = window.requestAnimationFrame(tick);
       } else {
         setProgress(100);
+        setPhase('ready');
+        setSweepActive(true);
         if (!soundPlayedRef.current) {
           soundPlayedRef.current = true;
           playStartupSound(soundEnabledRef.current);
         }
-        holdTimer = window.setTimeout(() => {
-          setPhase('fading');
-          doneTimer = window.setTimeout(() => {
-            onCompleteRef.current();
-          }, FADE_OUT_MS);
+        const holdId = window.setTimeout(() => {
+          triggerExit(false);
         }, COMPLETE_HOLD_MS);
+        timersRef.current.push(holdId);
       }
     };
 
     rafId = window.requestAnimationFrame(tick);
 
     return () => {
-      window.clearTimeout(enterTimer);
       window.cancelAnimationFrame(rafId);
-      if (holdTimer) window.clearTimeout(holdTimer);
-      if (doneTimer) window.clearTimeout(doneTimer);
+      timersRef.current.forEach((id) => window.clearTimeout(id));
+      timersRef.current = [];
+      if (touchReleaseTimerRef.current) window.clearTimeout(touchReleaseTimerRef.current);
     };
   }, []);
 
-  const handleInteractionUnlock = () => {
-    unlockAudio();
+  // 60fps floating dust canvas + smooth cursor/idle light loop
+  useEffect(() => {
+    const canvas = dustCanvasRef.current;
+    const stage = stageRef.current;
+    if (!canvas || !stage) return;
+
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const palette = [
+      '201, 212, 184', // sage
+      '240, 229, 200', // paper cream
+      '127, 168, 163', // cyan headphone accent
+      '0, 255, 136',   // subtle evolution emerald
+    ];
+
+    let width = 1;
+    let height = 1;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+
+    const resize = () => {
+      const rect = stage.getBoundingClientRect();
+      width = Math.max(1, rect.width);
+      height = Math.max(1, rect.height);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+
+    const particles: DustParticle[] = Array.from({ length: DUST_COUNT }, (_, idx) => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      speedY: 0.14 + Math.random() * 0.34,
+      swayAmp: 0.18 + Math.random() * 0.45,
+      swayFreq: 0.35 + Math.random() * 0.55,
+      phase: Math.random() * Math.PI * 2,
+      size: 0.7 + Math.random() * 1.9,
+      alpha: 0.12 + Math.random() * 0.42,
+      color: idx % 11 === 0 ? palette[3] : palette[idx % 3],
+    }));
+
+    const observer = new ResizeObserver(resize);
+    observer.observe(stage);
+
+    if (prefersReduced) {
+      ctx.clearRect(0, 0, width, height);
+      for (const p of particles) {
+        ctx.fillStyle = `rgba(${p.color}, ${p.alpha * 0.65})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      return () => observer.disconnect();
+    }
+
+    let rafId = 0;
+    let lastTime = performance.now();
+    let elapsedSec = 0;
+
+    const frame = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
+      elapsedSec += dt;
+
+      // Update idle or cursor-driven light position smoothly
+      if (!pointerActiveRef.current) {
+        targetLightRef.current.x = 50 + Math.sin(elapsedSec * 0.45) * 20;
+        targetLightRef.current.y = 42 + Math.cos(elapsedSec * 0.33) * 14;
+      }
+
+      const smooth = 1 - Math.exp(-(pointerActiveRef.current ? 5.5 : 1.8) * dt);
+      currentLightRef.current.x += (targetLightRef.current.x - currentLightRef.current.x) * smooth;
+      currentLightRef.current.y += (targetLightRef.current.y - currentLightRef.current.y) * smooth;
+
+      if (lightRef.current) {
+        const lx = currentLightRef.current.x.toFixed(2);
+        const ly = currentLightRef.current.y.toFixed(2);
+        lightRef.current.style.background = `
+          radial-gradient(circle 340px at ${lx}% ${ly}%, rgba(240, 229, 200, 0.22), rgba(127, 168, 163, 0.1) 42%, transparent 74%),
+          radial-gradient(circle 140px at ${lx}% ${ly}%, rgba(0, 255, 136, 0.08), transparent 72%)
+        `;
+      }
+
+      // Draw ambient upward-drifting dust particles
+      ctx.clearRect(0, 0, width, height);
+      for (const p of particles) {
+        p.y -= p.speedY * (dt * 60);
+        p.x += Math.sin(elapsedSec * p.swayFreq + p.phase) * p.swayAmp * (dt * 60);
+        if (p.y < -6) {
+          p.y = height + 6;
+          p.x = Math.random() * width;
+        }
+        if (p.x < -6) p.x = width + 6;
+        if (p.x > width + 6) p.x = -6;
+
+        ctx.fillStyle = `rgba(${p.color}, ${p.alpha})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      rafId = window.requestAnimationFrame(frame);
+    };
+
+    const handleVisibility = () => {
+      if (document.hidden) {
+        window.cancelAnimationFrame(rafId);
+      } else {
+        lastTime = performance.now();
+        rafId = window.requestAnimationFrame(frame);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(frame);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, []);
+
+  const updatePointerTarget = (clientX: number, clientY: number) => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const rect = stage.getBoundingClientRect();
+    const nx = Math.max(0, Math.min(100, ((clientX - rect.left) / Math.max(1, rect.width)) * 100));
+    const ny = Math.max(0, Math.min(100, ((clientY - rect.top) / Math.max(1, rect.height)) * 100));
+    targetLightRef.current.x = nx;
+    targetLightRef.current.y = ny;
   };
 
-  const scaleValue = Math.max(0, Math.min(1, progress / 100));
-  const isVisible = phase !== 'enter';
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const target = e.target as Element | null;
+    if (target?.closest('button, a')) return;
+    const isTouchLike =
+      window.matchMedia('(max-width: 700px), (pointer: coarse)').matches || e.pointerType === 'touch';
+    if (isTouchLike && e.buttons === 0) return;
+
+    pointerActiveRef.current = true;
+    updatePointerTarget(e.clientX, e.clientY);
+
+    if (isTouchLike) {
+      if (touchReleaseTimerRef.current) window.clearTimeout(touchReleaseTimerRef.current);
+      touchReleaseTimerRef.current = window.setTimeout(() => {
+        pointerActiveRef.current = false;
+      }, 2000);
+    }
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    unlockAudio();
+    const target = e.target as Element | null;
+    if (target?.closest('button, a')) return;
+    pointerActiveRef.current = true;
+    updatePointerTarget(e.clientX, e.clientY);
+    if (touchReleaseTimerRef.current) window.clearTimeout(touchReleaseTimerRef.current);
+    touchReleaseTimerRef.current = window.setTimeout(() => {
+      pointerActiveRef.current = false;
+    }, 2000);
+  };
+
+  const handlePointerCancel = () => {
+    if (touchReleaseTimerRef.current) window.clearTimeout(touchReleaseTimerRef.current);
+    pointerActiveRef.current = false;
+  };
+
+  const isReady = phase === 'ready' || phase === 'fading';
   const isFading = phase === 'fading';
+  const activeDotsCount = Math.round((progress / 100) * DOT_COUNT);
+  const paddedProgress = String(progress).padStart(3, '0');
 
   return (
     <div
-      onPointerDown={handleInteractionUnlock}
-      onTouchStart={handleInteractionUnlock}
+      onPointerMove={handlePointerMove}
+      onPointerDown={handlePointerDown}
+      onPointerCancel={handlePointerCancel}
       role="status"
       aria-live="polite"
-      aria-label={`Carregando EVOLUTION: ${progress}%`}
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#050505] px-6 select-none transition-opacity duration-[560ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
+      className={`evo-splash-shell fixed inset-0 z-50 select-none overflow-y-auto md:overflow-hidden transition-opacity duration-[560ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
         isFading ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >
-      {/* Subtle deep crimson atmospheric glow centered behind the bar */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'radial-gradient(ellipse 46% 24% at 50% 56%, rgba(255, 41, 41, 0.11), transparent 72%)',
-        }}
-      />
-
-      <div className="relative z-10 flex w-full max-w-md flex-col items-center text-center">
-        {/* Brand title */}
-        <h1
-          className={`font-display text-[clamp(2.5rem,9vw,4.25rem)] font-extrabold tracking-[0.22em] text-[#F4F7F4] pl-[0.22em] transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-            isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'
-          }`}
-        >
-          EVOLUTION
-        </h1>
-
-        {/* Secondary tagline */}
-        <p
-          className={`mt-3 text-xs sm:text-[13px] font-medium tracking-[0.28em] text-[#8E9296] pl-[0.28em] transition-all duration-700 delay-150 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-            isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
-          }`}
-        >
-          DISCIPLINE IS EVERYTHING
-        </p>
-
-        {/* Loading bar section */}
+      <div className="evo-splash-layout" data-phase={isReady ? 'ready' : 'loading'}>
+        {/* Interactive Particle Bust Stage + Dust + Cursor Light */}
         <div
-          className={`mt-14 w-full transition-all duration-700 delay-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-            isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
-          }`}
+          ref={stageRef}
+          aria-hidden="true"
+          className="evo-splash-stage-wrap absolute inset-0 z-[1]"
         >
-          <div className="mb-3 flex items-baseline justify-between text-[11px] font-mono-num tracking-[0.18em]">
-            <span className="text-[#787C80]">INITIALIZING SYSTEM</span>
-            <span className="text-sm font-semibold text-[#F4F7F4] tracking-[0.06em]">
-              {progress}%
-            </span>
-          </div>
-
-          {/* Neon red progress track */}
-          <div className="relative h-[6px] w-full overflow-hidden rounded-full bg-[#260707] ring-1 ring-[#FF2929]/20">
-            <div
-              className="relative h-full w-full origin-left rounded-full bg-[#FF2929] evo-red-bar-glow transition-transform duration-75 ease-linear"
-              style={{ transform: `scaleX(${scaleValue})` }}
-            >
-              {/* Luminous highlight sweep */}
-              <div
-                aria-hidden="true"
-                className="absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-white/55 to-transparent animate-evo-shimmer"
-              />
-            </div>
-          </div>
-
-          {/* Outer soft halo reflection beneath bar */}
+          {/* Supplied Desktop/Mobile Particle-Bust Portrait */}
           <div
-            aria-hidden="true"
-            className="mx-auto mt-1 h-4 w-full origin-left rounded-full blur-xl opacity-65 transition-transform duration-75 ease-linear"
+            className="evo-splash-stage absolute inset-0 transition-all duration-[950ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
             style={{
-              background: 'linear-gradient(90deg, rgba(255,41,41,0.35), rgba(255,41,41,0.8))',
-              transform: `scaleX(${scaleValue})`,
+              opacity: isReady ? 0.96 : 0.42 + (progress / 100) * 0.45,
+              transform: isReady ? 'scale(1)' : 'scale(1.035)',
             }}
           />
 
-          <p className="mt-4 text-[11px] font-mono-num tracking-[0.2em] text-[#6B6F73]">
-            {progress >= 100 ? 'SYSTEM READY' : 'PREPARING YOUR EVOLUTION…'}
-          </p>
-        </div>
-      </div>
+          {/* Subtle vignette to preserve clean reading contrast on side copy */}
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(ellipse 64% 68% at 50% 48%, transparent 28%, rgba(15, 17, 13, 0.72) 86%, rgba(15, 17, 13, 0.94) 100%)',
+            }}
+          />
 
-      {/* Quiet bottom version mark */}
-      <div
-        className={`absolute bottom-8 left-0 right-0 text-center text-[10px] font-mono-num tracking-[0.24em] text-[#52565A] transition-opacity duration-700 delay-300 ${
-          isVisible ? 'opacity-100' : 'opacity-0'
-        }`}
-      >
-        VERSION 1.0 · SYSTEM STARTUP
+          {/* Cursor-driven / Idle Luminous Light Layer */}
+          <div
+            ref={lightRef}
+            className="pointer-events-none absolute inset-0 mix-blend-screen transition-opacity duration-500"
+          />
+
+          {/* Diagonal Shine Sweep upon completion */}
+          {sweepActive && (
+            <div className="pointer-events-none absolute inset-0 overflow-hidden">
+              <div
+                className="animate-evo-splash-sweep absolute inset-y-0 w-[38%]"
+                style={{
+                  background:
+                    'linear-gradient(90deg, transparent 0%, rgba(240,229,200,0.22) 48%, rgba(127,168,163,0.16) 62%, transparent 100%)',
+                }}
+              />
+            </div>
+          )}
+
+          {/* Ambient floating dust particles canvas */}
+          <canvas ref={dustCanvasRef} className="pointer-events-none absolute inset-0 h-full w-full" />
+
+          {/* 96-Dot Circular Ring Loader overlaid on stage */}
+          <div
+            role="progressbar"
+            aria-label="Carregando o EVOLUTION"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progress}
+            className={`pointer-events-none absolute inset-0 z-[5] flex items-center justify-center transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              progress >= 100 ? 'opacity-0 scale-105' : 'opacity-100 scale-100'
+            }`}
+            style={{ transitionDelay: progress >= 100 ? '150ms' : '0ms' }}
+          >
+            <div className="relative flex h-[220px] w-[220px] items-center justify-center">
+              <svg viewBox="-110 -110 220 220" className="h-full w-full" aria-hidden="true">
+                {ringDots.map((dot) => {
+                  const isActive = dot.index < activeDotsCount;
+                  return (
+                    <circle
+                      key={dot.index}
+                      cx={dot.cx}
+                      cy={dot.cy}
+                      r={isActive ? 2.2 : 1.6}
+                      fill={isActive ? '#f0e5c8' : 'rgba(240, 229, 200, 0.18)'}
+                      style={
+                        isActive
+                          ? { filter: 'drop-shadow(0 0 5px rgba(240, 229, 200, 0.65))' }
+                          : undefined
+                      }
+                    />
+                  );
+                })}
+              </svg>
+
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span className="font-mono-num text-[30px] font-medium tracking-[0.04em] text-[#f0e5c8] leading-none">
+                  {paddedProgress}
+                </span>
+                <span className="mt-2 font-mono-num text-[9px] uppercase tracking-[0.14em] text-[#c9d4b8]/75">
+                  66.000 partículas
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Top-left Logo */}
+        <div
+          className={`evo-splash-logo transition-opacity duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isReady ? 'opacity-90' : 'opacity-55'
+          }`}
+        >
+          Evolution.
+        </div>
+
+        {/* Left Headline Block */}
+        <div className="evo-splash-headline">
+          <p className="mb-3 sm:mb-5 font-mono-num text-[9px] sm:text-[10px] uppercase leading-[1.6] tracking-[0.12em] text-[#7f8a6a]">
+            Seu ritual de evolução
+          </p>
+          <h1 className="font-display text-[clamp(34px,8.8vw,42px)] sm:text-[clamp(32px,3.5vw,54px)] font-normal leading-[1.02] sm:leading-[1.08] tracking-[-0.045em] text-[#f0e5c8]">
+            Menos ruído.
+            <br />
+            Mais disciplina.
+          </h1>
+        </div>
+
+        {/* Right Supporting Tagline */}
+        <p className="evo-splash-tagline font-normal">
+          Cinco pilares integrados. Corpo, mente, hidratação, conteúdo e finanças em sintonia
+          total.
+        </p>
+
+        {/* Primary Action Pill */}
+        <button
+          type="button"
+          onClick={() => triggerExit(true)}
+          className={`evo-splash-cta evo-splash-pill inline-flex items-center font-mono-num text-[12px] font-medium leading-[1.5] tracking-[0.02em] cursor-pointer transition-opacity duration-500 ${
+            isReady || progress > 20 ? 'opacity-100' : 'opacity-80'
+          }`}
+        >
+          <span>Entrar no Evolution</span>
+          <span aria-hidden="true" className="ml-3">
+            →
+          </span>
+        </button>
+
+        {/* Bottom Centered Interaction Hint */}
+        <p
+          className={`evo-splash-hint font-mono-num transition-opacity duration-[900ms] delay-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isReady ? 'opacity-100' : 'opacity-0'
+          }`}
+        >
+          <span className="evo-splash-hint-mouse">Mova o cursor. Sinta a sintonia.</span>
+          <span className="evo-splash-hint-touch">Toque para mover a luz.</span>
+        </p>
       </div>
     </div>
   );

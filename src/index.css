@@ -635,3 +635,265 @@
     transform: none;
   }
 }
+
+/* ======================================================
+   EVOLUTION · SINTONIA PARTICLE-AVATAR LOADING SCREEN
+   ====================================================== */
+:root {
+  --sintonia-night: #0f110d;
+  --sintonia-paper: #f0e5c8;
+  --sintonia-dots: #c9d4b8;
+  --sintonia-tech: #7fa8a3;
+  --sintonia-muted: #7f8a6a;
+  --avatar-fallback-desktop: url("https://res.cloudinary.com/dalwymbky/image/upload/v1796047201/hero-fallback_krbvms.webp");
+  --avatar-fallback-mobile: url("https://res.cloudinary.com/dalwymbky/image/upload/v1796047201/hero-fallback-mobile_oojkma.webp");
+}
+
+.evo-splash-shell {
+  background-color: var(--sintonia-night);
+  color: var(--sintonia-paper);
+}
+
+.evo-splash-shell::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  opacity: 0.05;
+  filter: invert(1);
+  background-repeat: repeat;
+  background-size: 240px 240px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.evo-splash-stage {
+  background: var(--sintonia-night) var(--avatar-fallback-desktop) center / cover no-repeat;
+}
+
+.evo-splash-layout {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.evo-splash-logo {
+  position: absolute;
+  top: 20px;
+  left: clamp(20px, 4vw, 64px);
+  z-index: 6;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 26px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  color: var(--sintonia-paper);
+}
+
+.evo-splash-headline {
+  position: absolute;
+  left: clamp(20px, 4vw, 64px);
+  top: 50%;
+  transform: translateY(calc(-50% + 14px));
+  opacity: 0;
+  width: 26%;
+  max-width: 360px;
+  z-index: 6;
+  transition: opacity 900ms cubic-bezier(0.22, 1, 0.36, 1), transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.evo-splash-tagline {
+  position: absolute;
+  right: clamp(20px, 4vw, 64px);
+  top: 50%;
+  transform: translateY(calc(-50% + 14px));
+  opacity: 0;
+  width: 23%;
+  max-width: 300px;
+  z-index: 6;
+  color: var(--sintonia-dots);
+  font-size: clamp(15px, 1.3vw, 18px);
+  line-height: 1.65;
+  letter-spacing: -0.01em;
+  transition: opacity 900ms cubic-bezier(0.22, 1, 0.36, 1) 120ms, transform 900ms cubic-bezier(0.22, 1, 0.36, 1) 120ms;
+}
+
+.evo-splash-layout[data-phase="ready"] .evo-splash-headline,
+.evo-splash-layout[data-phase="ready"] .evo-splash-tagline {
+  opacity: 1;
+  transform: translateY(-50%);
+}
+
+.evo-splash-cta {
+  position: absolute;
+  left: clamp(20px, 4vw, 64px);
+  top: calc(50% + 116px);
+  z-index: 7;
+}
+
+.evo-splash-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 22px;
+  z-index: 6;
+  text-align: center;
+  color: rgba(201, 212, 184, 0.78);
+  font-size: 10px;
+  line-height: 1.5;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.evo-splash-hint-touch {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .evo-splash-hint-mouse {
+    display: none;
+  }
+  .evo-splash-hint-touch {
+    display: inline;
+  }
+}
+
+.evo-splash-pill {
+  min-height: 44px;
+  padding: 12px 16px;
+  border-radius: 6px;
+  background-color: #ffffff;
+  color: #111111;
+  border: 1px solid rgba(17, 17, 17, 0.1);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  transition: background-color 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
+}
+
+.evo-splash-pill:hover {
+  background-color: var(--sintonia-paper);
+  transform: translateY(-1px);
+  box-shadow: 0 0 24px rgba(240, 229, 200, 0.22), 0 10px 30px rgba(0, 0, 0, 0.42);
+}
+
+.evo-splash-pill:active {
+  transform: scale(0.97);
+}
+
+.evo-splash-pill:focus-visible {
+  outline: 2px solid var(--sintonia-tech);
+  outline-offset: 5px;
+}
+
+@media (min-width: 701px) and (max-width: 1000px) {
+  .evo-splash-headline {
+    width: 28%;
+  }
+  .evo-splash-headline h1 {
+    font-size: 34px;
+  }
+  .evo-splash-tagline {
+    width: 26%;
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 700px) {
+  .evo-splash-layout {
+    display: grid;
+    height: auto;
+    min-height: 100svh;
+    grid-template-rows: auto auto auto minmax(320px, 1fr) auto;
+    padding: 78px 20px 20px;
+    gap: 16px;
+    overflow-y: auto;
+  }
+
+  .evo-splash-headline {
+    position: relative;
+    left: auto;
+    top: auto;
+    transform: translateY(12px);
+    width: 100%;
+    max-width: none;
+    grid-row: 1;
+  }
+
+  .evo-splash-tagline {
+    position: relative;
+    right: auto;
+    top: auto;
+    transform: translateY(12px);
+    width: 100%;
+    max-width: 420px;
+    font-size: 15px;
+    line-height: 1.5;
+    grid-row: 2;
+  }
+
+  .evo-splash-layout[data-phase="ready"] .evo-splash-headline,
+  .evo-splash-layout[data-phase="ready"] .evo-splash-tagline {
+    opacity: 1;
+    transform: none;
+  }
+
+  .evo-splash-cta {
+    position: relative;
+    left: auto;
+    top: auto;
+    justify-self: start;
+    grid-row: 3;
+  }
+
+  .evo-splash-stage-wrap {
+    position: relative !important;
+    inset: auto !important;
+    width: 94%;
+    min-height: 320px;
+    margin: 0 auto;
+    grid-row: 4;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  .evo-splash-stage {
+    background-image: var(--avatar-fallback-mobile);
+  }
+
+  .evo-splash-hint {
+    position: relative;
+    bottom: auto;
+    font-size: 9px;
+    grid-row: 5;
+  }
+}
+
+@keyframes evo-splash-sweep {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.animate-evo-splash-sweep {
+  animation: evo-splash-sweep 2.2s cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-evo-splash-sweep {
+    animation: none !important;
+    display: none;
+  }
+  .evo-splash-pill {
+    transition: none;
+  }
+}
