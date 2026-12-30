@@ -21,6 +21,7 @@ import { MissionCompleteModal } from './components/MissionCompleteModal';
 import { MoneySection } from './components/MoneySection';
 import { OverviewSection } from './components/OverviewSection';
 import { ParticleBackground } from './components/ParticleBackground';
+import { PillarVideoBadge } from './components/PillarVideoBadge';
 import { ProgressRing } from './components/ProgressRing';
 import { ResetConfirmModal } from './components/ResetConfirmModal';
 import { SplashScreen } from './components/SplashScreen';
@@ -68,6 +69,7 @@ import {
   MONEY_MONTHLY_GOAL_BRL,
   MONEY_PRESENTATIONS_GOAL,
   type PaymentStatus,
+  PILLAR_VIDEOS,
   saveEvolutionState,
   TOTAL_MISSION_GOAL,
   VIDEO_DAILY_GOAL,
@@ -1108,26 +1110,34 @@ export default function App() {
             <section>
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
                 <div className="lg:col-span-7 flex flex-col justify-between">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#A3B3A9]">
-                      <span className="text-[#34D399] font-semibold">Pilar 01 · PHYSICAL</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono-num">Fase 01</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono-num">50 + 50</span>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#A3B3A9]">
+                        <span className="text-[#34D399] font-semibold">Pilar 01 · PHYSICAL</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono-num">Fase 01</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono-num">50 + 50</span>
+                      </div>
+
+                      <h1 className="mt-3 font-display text-[clamp(2.25rem,5vw,3.5rem)] font-extrabold leading-[1.06] tracking-tight text-[#F4F7F4] [text-wrap:balance]">
+                        Disciplina é evolução.
+                      </h1>
+
+                      <p className="mt-4 max-w-xl text-base sm:text-[17px] leading-relaxed text-[#A3B3A9]">
+                        Uma missão. Dois exercícios. Um objetivo. Complete{' '}
+                        <span className="font-mono-num font-semibold text-[#F4F7F4]">
+                          {TOTAL_MISSION_GOAL} repetições
+                        </span>{' '}
+                        divididas em quantas séries precisar.
+                      </p>
                     </div>
 
-                    <h1 className="mt-3 font-display text-[clamp(2.25rem,5vw,3.75rem)] font-extrabold leading-[1.06] tracking-tight text-[#F4F7F4] [text-wrap:balance]">
-                      Disciplina é evolução.
-                    </h1>
-
-                    <p className="mt-4 max-w-xl text-base sm:text-[17px] leading-relaxed text-[#A3B3A9]">
-                      Uma missão. Dois exercícios. Um objetivo. Complete{' '}
-                      <span className="font-mono-num font-semibold text-[#F4F7F4]">
-                        {TOTAL_MISSION_GOAL} repetições
-                      </span>{' '}
-                      divididas em quantas séries precisar.
-                    </p>
+                    <PillarVideoBadge
+                      src={PILLAR_VIDEOS.physical}
+                      label="Physical"
+                      className="h-28 w-28 sm:h-32 sm:w-32 self-start sm:self-center"
+                    />
                   </div>
 
                   <div className="glass-panel mt-8 rounded-2xl p-5">

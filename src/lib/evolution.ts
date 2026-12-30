@@ -31,6 +31,8 @@ export const STORAGE_KEY_V3 = 'evolution_system_state_v3';
 
 // Exact Cloudinary MP4 video showcases mapped by pillar
 export const PILLAR_VIDEOS = {
+  physical:
+    'https://res.cloudinary.com/ojr5viii/video/upload/v1798600098/Add_rotating_movement_to_icon_7c2fb3a4.mp4',
   hydration:
     'https://res.cloudinary.com/ojr5viii/video/upload/v1798600098/Add_rotation_and_camera_movement_db45a1c7.mp4',
   mindset:
@@ -166,17 +168,16 @@ const RAW_33_LEVELS: { title: string; tier: TierId }[] = [
   { title: 'Ápice 33', tier: 'diamante' },
 ];
 
-// Smooth progressive XP curve: fast early wins, challenging summit at Level 33
+// Steeply escalating XP curve: each level grows noticeably harder to unlock.
+// Bronze (1-5) = fast start; Diamante / Ápice 33 = true long-term mastery (~100k+ XP).
 function buildLevelThresholds(count: number): number[] {
   const thresholds: number[] = [0];
   let cumulative = 0;
   for (let lvl = 2; lvl <= count; lvl++) {
     const step = lvl - 1;
-    // Quadratic + linear smooth progression:
-    // L2=60, L3=145, L4=255, L5=390, L6=550, ... L33≈17,760 XP
-    const delta = Math.round(45 + step * 25 + Math.pow(step, 1.52) * 4.5);
-    // Round to nearest 5 for crisp UI numbers
-    cumulative += Math.round(delta / 5) * 5;
+    // L1→L2: 150 XP | L5→L6: 530 XP | L10→L11: 1,270 XP | L20→L21: 3,770 XP | L32→L33: 8,700 XP
+    const delta = 80 + step * 65 + Math.pow(step, 2.15) * 3.8;
+    cumulative += Math.round(delta / 10) * 10;
     thresholds.push(cumulative);
   }
   return thresholds;
