@@ -170,67 +170,65 @@ export function MoneySection({
     <div className="space-y-12">
       {/* Header & Financial Tracker */}
       <section className="pt-2">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#A3B3A9]">
-          <span className="font-semibold text-[#34D399]">Pilar 04</span>
-          <span aria-hidden="true">·</span>
-          <span className="font-mono-num">FINANCIAL TRACKER</span>
-        </div>
-
-        <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-          <div className="min-w-0">
-            <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] font-extrabold leading-[1.05] tracking-tight text-[#F4F7F4]">
-              MONEY DASHBOARD
-            </h1>
-            <p className="mt-2.5 text-base sm:text-[17px] text-[#A3B3A9]">
-              Build your wealth. Master your discipline.
-            </p>
-            <div className="mt-4 flex flex-wrap items-center gap-2.5">
-              <select
-                aria-label="Selecionar mês"
-                value={selectedMonthIndex}
-                onChange={(e) => setSelectedMonthIndex(Number(e.target.value))}
-                className="glass-input min-h-[44px] rounded-xl px-3.5 text-xs sm:text-sm font-semibold"
-              >
-                {MONTH_NAMES_PT.map((name, idx) => (
-                  <option key={name} value={idx}>
-                    {name} {selectedYear}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                aria-label="Selecionar ano"
-                value={selectedYear}
-                onChange={(e) => setSelectedYear(Number(e.target.value))}
-                className="glass-input min-h-[44px] rounded-xl px-3.5 text-xs sm:text-sm font-mono-num font-semibold"
-              >
-                {[currentYear - 1, currentYear, currentYear + 1].map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setDraftUsd(String(exchangeRates.USD));
-                  setDraftEur(String(exchangeRates.EUR));
-                  setShowRatesEditor((v) => !v);
-                }}
-                className="btn-glow-secondary min-h-[44px] inline-flex items-center gap-2 rounded-xl px-3.5 text-xs font-semibold whitespace-nowrap"
-              >
-                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-                <span>Cotações</span>
-              </button>
-            </div>
+        <div className="flex flex-col items-center text-center">
+          <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#A3B3A9]">
+            <span className="font-semibold text-[#34D399]">Pilar 04</span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono-num">FINANCIAL TRACKER</span>
           </div>
 
           <PillarVideoBadge
             src={PILLAR_VIDEOS.money}
             label="Money"
-            className="h-28 w-28 sm:h-32 sm:w-32 self-start sm:self-center"
+            className="mt-5 h-32 w-32 sm:h-36 sm:w-36 shadow-[0_0_34px_rgba(0,255,136,0.28)]"
           />
+
+          <h1 className="mt-5 font-display text-[clamp(2.25rem,5vw,3.5rem)] font-extrabold leading-[1.05] tracking-tight text-[#F4F7F4]">
+            MONEY DASHBOARD
+          </h1>
+          <p className="mt-2.5 text-base sm:text-[17px] text-[#A3B3A9]">
+            Build your wealth. Master your discipline.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+            <select
+              aria-label="Selecionar mês"
+              value={selectedMonthIndex}
+              onChange={(e) => setSelectedMonthIndex(Number(e.target.value))}
+              className="glass-input min-h-[44px] rounded-xl px-3.5 text-xs sm:text-sm font-semibold"
+            >
+              {MONTH_NAMES_PT.map((name, idx) => (
+                <option key={name} value={idx}>
+                  {name} {selectedYear}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Selecionar ano"
+              value={selectedYear}
+              onChange={(e) => setSelectedYear(Number(e.target.value))}
+              className="glass-input min-h-[44px] rounded-xl px-3.5 text-xs sm:text-sm font-mono-num font-semibold"
+            >
+              {[currentYear - 1, currentYear, currentYear + 1].map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={() => {
+                setDraftUsd(String(exchangeRates.USD));
+                setDraftEur(String(exchangeRates.EUR));
+                setShowRatesEditor((v) => !v);
+              }}
+              className="btn-glow-secondary min-h-[44px] inline-flex items-center gap-2 rounded-xl px-3.5 text-xs font-semibold whitespace-nowrap"
+            >
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+              <span>Cotações</span>
+            </button>
+          </div>
         </div>
 
         {showRatesEditor && (

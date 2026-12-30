@@ -169,34 +169,32 @@ export function MindsetSection({
     <div className="space-y-10 sm:space-y-12">
       {/* Header & daily progress */}
       <section className="pt-2">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#A3B3A9]">
-          <span className="font-semibold text-[#34D399]">Pilar 02</span>
-          <span aria-hidden="true">·</span>
-          <span>Disciplina mental é evolução.</span>
-        </div>
-
-        <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-          <div className="min-w-0">
-            <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] font-extrabold leading-[1.05] tracking-tight text-[#F4F7F4]">
-              MINDSET
-            </h1>
-            <p className="mt-2.5 text-base sm:text-[17px] text-[#A3B3A9]">
-              Train your mind. Evolve yourself.
-            </p>
-            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-mono-num text-[#A3B3A9]">
-              <span>+{MINDSET_XP_PER_SESSION} XP por sessão (30 min)</span>
-              <span aria-hidden="true">·</span>
-              <span>+{MINDSET_DAILY_BONUS_XP} XP bônus (3/3)</span>
-              <span aria-hidden="true">·</span>
-              <span className="text-[#00FF88] font-semibold">120 XP / dia</span>
-            </div>
+        <div className="flex flex-col items-center text-center">
+          <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#A3B3A9]">
+            <span className="font-semibold text-[#34D399]">Pilar 02</span>
+            <span aria-hidden="true">·</span>
+            <span>Disciplina mental é evolução.</span>
           </div>
 
           <PillarVideoBadge
             src={PILLAR_VIDEOS.mindset}
             label="Meditação"
-            className="h-28 w-28 sm:h-32 sm:w-32 self-start sm:self-center"
+            className="mt-5 h-32 w-32 sm:h-36 sm:w-36 shadow-[0_0_34px_rgba(0,255,136,0.28)]"
           />
+
+          <h1 className="mt-5 font-display text-[clamp(2.25rem,5vw,3.5rem)] font-extrabold leading-[1.05] tracking-tight text-[#F4F7F4]">
+            MINDSET
+          </h1>
+          <p className="mt-2.5 text-base sm:text-[17px] text-[#A3B3A9]">
+            Train your mind. Evolve yourself.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs font-mono-num text-[#A3B3A9]">
+            <span>+{MINDSET_XP_PER_SESSION} XP por sessão (30 min)</span>
+            <span aria-hidden="true">·</span>
+            <span>+{MINDSET_DAILY_BONUS_XP} XP bônus (3/3)</span>
+            <span aria-hidden="true">·</span>
+            <span className="text-[#00FF88] font-semibold">120 XP / dia</span>
+          </div>
         </div>
 
         {/* Daily Progress Panel */}

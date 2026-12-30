@@ -137,10 +137,10 @@ export function SplashScreen({ soundEnabled, onComplete }: SplashScreenProps) {
     if (!ctx) return;
 
     const palette = [
-      '201, 212, 184', // sage
-      '240, 229, 200', // paper cream
-      '127, 168, 163', // cyan headphone accent
-      '0, 255, 136',   // subtle evolution emerald
+      '0, 255, 136',   // neon emerald
+      '52, 211, 153',  // bright mint green
+      '16, 185, 129',  // rich emerald
+      '187, 247, 208', // crisp luminous highlight
     ];
 
     let width = 1;
@@ -164,9 +164,9 @@ export function SplashScreen({ soundEnabled, onComplete }: SplashScreenProps) {
       swayAmp: 0.18 + Math.random() * 0.45,
       swayFreq: 0.35 + Math.random() * 0.55,
       phase: Math.random() * Math.PI * 2,
-      size: 0.7 + Math.random() * 1.9,
-      alpha: 0.12 + Math.random() * 0.42,
-      color: idx % 11 === 0 ? palette[3] : palette[idx % 3],
+      size: 0.7 + Math.random() * 2.0,
+      alpha: 0.16 + Math.random() * 0.48,
+      color: idx % 7 === 0 ? palette[3] : palette[idx % 3],
     }));
 
     const observer = new ResizeObserver(resize);
@@ -206,8 +206,8 @@ export function SplashScreen({ soundEnabled, onComplete }: SplashScreenProps) {
         const lx = currentLightRef.current.x.toFixed(2);
         const ly = currentLightRef.current.y.toFixed(2);
         lightRef.current.style.background = `
-          radial-gradient(circle 340px at ${lx}% ${ly}%, rgba(240, 229, 200, 0.22), rgba(127, 168, 163, 0.1) 42%, transparent 74%),
-          radial-gradient(circle 140px at ${lx}% ${ly}%, rgba(0, 255, 136, 0.08), transparent 72%)
+          radial-gradient(circle 360px at ${lx}% ${ly}%, rgba(0, 255, 136, 0.3), rgba(52, 211, 153, 0.16) 44%, transparent 76%),
+          radial-gradient(circle 150px at ${lx}% ${ly}%, rgba(187, 247, 208, 0.18), transparent 72%)
         `;
       }
 
@@ -328,12 +328,31 @@ export function SplashScreen({ soundEnabled, onComplete }: SplashScreenProps) {
             }}
           />
 
+          {/* Neon green color tint overlay over the particle-bust portrait */}
+          <div
+            className="pointer-events-none absolute inset-0 mix-blend-color"
+            style={{
+              background:
+                'radial-gradient(ellipse 68% 72% at 50% 48%, rgba(0, 255, 136, 0.85) 0%, rgba(16, 185, 129, 0.65) 58%, rgba(5, 9, 6, 0.4) 100%)',
+              opacity: 0.62,
+            }}
+          />
+
+          {/* Subtle emerald atmospheric bloom around center bust */}
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(ellipse 46% 52% at 50% 46%, rgba(0, 255, 136, 0.18) 0%, rgba(16, 185, 129, 0.06) 52%, transparent 78%)',
+            }}
+          />
+
           {/* Subtle vignette to preserve clean reading contrast on side copy */}
           <div
             className="pointer-events-none absolute inset-0"
             style={{
               background:
-                'radial-gradient(ellipse 64% 68% at 50% 48%, transparent 28%, rgba(15, 17, 13, 0.72) 86%, rgba(15, 17, 13, 0.94) 100%)',
+                'radial-gradient(ellipse 64% 68% at 50% 48%, transparent 28%, rgba(5, 9, 6, 0.72) 86%, rgba(5, 9, 6, 0.95) 100%)',
             }}
           />
 
@@ -350,7 +369,7 @@ export function SplashScreen({ soundEnabled, onComplete }: SplashScreenProps) {
                 className="animate-evo-splash-sweep absolute inset-y-0 w-[38%]"
                 style={{
                   background:
-                    'linear-gradient(90deg, transparent 0%, rgba(240,229,200,0.22) 48%, rgba(127,168,163,0.16) 62%, transparent 100%)',
+                    'linear-gradient(90deg, transparent 0%, rgba(0,255,136,0.28) 48%, rgba(52,211,153,0.18) 62%, transparent 100%)',
                 }}
               />
             </div>
@@ -381,10 +400,10 @@ export function SplashScreen({ soundEnabled, onComplete }: SplashScreenProps) {
                       cx={dot.cx}
                       cy={dot.cy}
                       r={isActive ? 2.2 : 1.6}
-                      fill={isActive ? '#f0e5c8' : 'rgba(240, 229, 200, 0.18)'}
+                      fill={isActive ? '#00ff88' : 'rgba(0, 255, 136, 0.2)'}
                       style={
                         isActive
-                          ? { filter: 'drop-shadow(0 0 5px rgba(240, 229, 200, 0.65))' }
+                          ? { filter: 'drop-shadow(0 0 6px rgba(0, 255, 136, 0.85))' }
                           : undefined
                       }
                     />
@@ -393,10 +412,13 @@ export function SplashScreen({ soundEnabled, onComplete }: SplashScreenProps) {
               </svg>
 
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="font-mono-num text-[30px] font-medium tracking-[0.04em] text-[#f0e5c8] leading-none">
+                <span
+                  className="font-mono-num text-[30px] font-medium tracking-[0.04em] text-[#00ff88] leading-none"
+                  style={{ textShadow: '0 0 18px rgba(0, 255, 136, 0.65)' }}
+                >
                   {paddedProgress}
                 </span>
-                <span className="mt-2 font-mono-num text-[9px] uppercase tracking-[0.14em] text-[#c9d4b8]/75">
+                <span className="mt-2 font-mono-num text-[9px] uppercase tracking-[0.14em] text-[#34d399]/85">
                   66.000 partículas
                 </span>
               </div>
@@ -415,10 +437,13 @@ export function SplashScreen({ soundEnabled, onComplete }: SplashScreenProps) {
 
         {/* Left Headline Block */}
         <div className="evo-splash-headline">
-          <p className="mb-3 sm:mb-5 font-mono-num text-[9px] sm:text-[10px] uppercase leading-[1.6] tracking-[0.12em] text-[#7f8a6a]">
+          <p className="mb-3 sm:mb-5 font-mono-num text-[9px] sm:text-[10px] uppercase leading-[1.6] tracking-[0.12em] text-[#34d399]">
             Seu ritual de evolução
           </p>
-          <h1 className="font-display text-[clamp(34px,8.8vw,42px)] sm:text-[clamp(32px,3.5vw,54px)] font-normal leading-[1.02] sm:leading-[1.08] tracking-[-0.045em] text-[#f0e5c8]">
+          <h1
+            className="font-display text-[clamp(34px,8.8vw,42px)] sm:text-[clamp(32px,3.5vw,54px)] font-normal leading-[1.02] sm:leading-[1.08] tracking-[-0.045em] text-[#ecfff5]"
+            style={{ textShadow: '0 0 28px rgba(0, 255, 136, 0.25)' }}
+          >
             Menos ruído.
             <br />
             Mais disciplina.
@@ -435,8 +460,8 @@ export function SplashScreen({ soundEnabled, onComplete }: SplashScreenProps) {
         <button
           type="button"
           onClick={() => triggerExit(true)}
-          className={`evo-splash-cta evo-splash-pill inline-flex items-center font-mono-num text-[12px] font-medium leading-[1.5] tracking-[0.02em] cursor-pointer transition-opacity duration-500 ${
-            isReady || progress > 20 ? 'opacity-100' : 'opacity-80'
+          className={`evo-splash-cta evo-splash-pill inline-flex items-center font-mono-num text-[12px] font-semibold leading-[1.5] tracking-[0.03em] cursor-pointer ${
+            isReady || progress > 20 ? 'opacity-100' : 'opacity-85'
           }`}
         >
           <span>Entrar no Evolution</span>

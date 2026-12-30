@@ -97,39 +97,37 @@ export function HydrationSection({
     <div className="space-y-10 sm:space-y-12">
       {/* Header */}
       <section className="pt-2">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#A3B3A9]">
-          <span className="font-semibold text-[#34D399]">Pilar 03</span>
-          <span aria-hidden="true">·</span>
-          <span>Hydrate your body. Fuel your evolution.</span>
-        </div>
-
-        <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-          <div className="min-w-0">
-            <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] font-extrabold leading-[1.05] tracking-tight text-[#F4F7F4]">
-              HYDRATION
-            </h1>
-            <p className="mt-2.5 text-base sm:text-[17px] text-[#A3B3A9]">
-              Discipline your body. Maintain your energy.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setDraftBottleMl(String(activeBottleMl));
-                setDraftBottleCount(String(activeBottleCount));
-                setShowGoalEditor((v) => !v);
-              }}
-              className="btn-glow-secondary mt-4 min-h-[44px] inline-flex items-center gap-2 rounded-xl px-4 text-xs font-semibold whitespace-nowrap"
-            >
-              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-              <span>Ajustar meta</span>
-            </button>
+        <div className="flex flex-col items-center text-center">
+          <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#A3B3A9]">
+            <span className="font-semibold text-[#34D399]">Pilar 03</span>
+            <span aria-hidden="true">·</span>
+            <span>Hydrate your body. Fuel your evolution.</span>
           </div>
 
           <PillarVideoBadge
             src={PILLAR_VIDEOS.hydration}
             label="Hidratação"
-            className="h-28 w-28 sm:h-32 sm:w-32 self-start sm:self-center"
+            className="mt-5 h-32 w-32 sm:h-36 sm:w-36 shadow-[0_0_34px_rgba(0,255,136,0.28)]"
           />
+
+          <h1 className="mt-5 font-display text-[clamp(2.25rem,5vw,3.5rem)] font-extrabold leading-[1.05] tracking-tight text-[#F4F7F4]">
+            HYDRATION
+          </h1>
+          <p className="mt-2.5 text-base sm:text-[17px] text-[#A3B3A9]">
+            Discipline your body. Maintain your energy.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setDraftBottleMl(String(activeBottleMl));
+              setDraftBottleCount(String(activeBottleCount));
+              setShowGoalEditor((v) => !v);
+            }}
+            className="btn-glow-secondary mt-4 min-h-[44px] inline-flex items-center gap-2 rounded-xl px-4 text-xs font-semibold whitespace-nowrap"
+          >
+            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+            <span>Ajustar meta</span>
+          </button>
         </div>
 
         {showGoalEditor && (

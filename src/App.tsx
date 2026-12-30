@@ -1238,37 +1238,35 @@ export default function App() {
             <section>
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
                 <div className="lg:col-span-7 flex flex-col justify-between">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#A3B3A9]">
-                        <span className="text-[#34D399] font-semibold">Pilar 01 · PHYSICAL</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono-num">Fase 01</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono-num">50 + 50</span>
-                      </div>
-
-                      <h1 className="mt-3 font-display text-[clamp(2.25rem,5vw,3.5rem)] font-extrabold leading-[1.06] tracking-tight text-[#F4F7F4] [text-wrap:balance]">
-                        Disciplina é evolução.
-                      </h1>
-
-                      <p className="mt-4 max-w-xl text-base sm:text-[17px] leading-relaxed text-[#A3B3A9]">
-                        Uma missão. Dois exercícios. Um objetivo. Complete{' '}
-                        <span className="font-mono-num font-semibold text-[#F4F7F4]">
-                          {TOTAL_MISSION_GOAL} repetições
-                        </span>{' '}
-                        divididas em quantas séries precisar.
-                      </p>
+                  <div className="flex flex-col items-center text-center">
+                    <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#A3B3A9]">
+                      <span className="text-[#34D399] font-semibold">Pilar 01 · PHYSICAL</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono-num">Fase 01</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono-num">50 + 50</span>
                     </div>
 
                     <PillarVideoBadge
                       src={PILLAR_VIDEOS.physical}
                       label="Physical"
-                      className="h-28 w-28 sm:h-32 sm:w-32 self-start sm:self-center"
+                      className="mt-5 h-32 w-32 sm:h-36 sm:w-36 shadow-[0_0_34px_rgba(0,255,136,0.28)]"
                     />
+
+                    <h1 className="mt-5 font-display text-[clamp(2.25rem,5vw,3.5rem)] font-extrabold leading-[1.06] tracking-tight text-[#F4F7F4] [text-wrap:balance]">
+                      Disciplina é evolução.
+                    </h1>
+
+                    <p className="mt-3 max-w-xl text-base sm:text-[17px] leading-relaxed text-[#A3B3A9]">
+                      Uma missão. Dois exercícios. Um objetivo. Complete{' '}
+                      <span className="font-mono-num font-semibold text-[#F4F7F4]">
+                        {TOTAL_MISSION_GOAL} repetições
+                      </span>{' '}
+                      divididas em quantas séries precisar.
+                    </p>
                   </div>
 
-                  <div className="glass-panel mt-8 rounded-2xl p-5">
+                  <div className="glass-panel mt-7 rounded-2xl p-5">
                     <div className="flex items-center justify-between gap-4">
                       <div>
                         <p className="text-xs text-[#A3B3A9]">
