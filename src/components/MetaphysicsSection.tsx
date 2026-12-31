@@ -21,7 +21,6 @@ import {
   METAPHYSICS_PRIMARY_GOAL,
   METAPHYSICS_XP_PER_DAY,
   type MetaphysicsState,
-  type MetaphysicsViewMode,
   PILLAR_VIDEOS,
 } from '../lib/evolution';
 
@@ -31,14 +30,7 @@ interface MetaphysicsSectionProps {
   soundEnabled: boolean;
   onLogDay: () => void;
   onResetCycle: () => void;
-  onChangeViewMode: (mode: MetaphysicsViewMode) => void;
 }
-
-const VIEW_MODES: { id: MetaphysicsViewMode; label: string }[] = [
-  { id: 'hybrid', label: 'Híbrido (Padrão)' },
-  { id: 'aura', label: 'Aura 9:16' },
-  { id: 'lab', label: 'Lab Bioenergético' },
-];
 
 const CYCLE_MILESTONES = [
   { days: 33, label: 'Ciclo 1 · Despertar & Fundação' },
@@ -58,10 +50,8 @@ export function MetaphysicsSection({
   soundEnabled,
   onLogDay,
   onResetCycle,
-  onChangeViewMode,
 }: MetaphysicsSectionProps) {
   const stats = getMetaphysicsStats(metaphysics);
-  const viewMode = metaphysics.viewMode ?? 'hybrid';
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const [confirmStep, setConfirmStep] = useState<0 | 1 | 2>(0);
@@ -105,30 +95,16 @@ export function MetaphysicsSection({
     onResetCycle();
   };
 
-  const renderAuraCard = (prominent = false) => (
-    <div className="flex flex-col items-center">
+  const renderAuraCard = () => (
+    <div className="flex w-full flex-col items-center gap-5">
+      {/* Clean 9:16 video with ZERO text or overlays */}
       <div
-        className={`relative w-full overflow-hidden rounded-3xl transition-all duration-700 ${
-          prominent ? 'max-w-[390px]' : 'max-w-[340px]'
-        } aspect-[9/16] bg-[#050706]`}
+        className="relative w-full max-w-[390px] overflow-hidden rounded-3xl aspect-[9/16] bg-[#050706] transition-all duration-700"
         style={{
           border: `1.5px solid ${auraBorderColor}`,
           boxShadow: auraBoxShadow,
         }}
       >
-        {/* Subtle pulsing outer aura wash */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-10 mix-blend-screen transition-opacity duration-700"
-          style={{
-            background:
-              stats.days >= 66
-                ? 'radial-gradient(ellipse 68% 72% at 50% 50%, rgba(168,85,247,0.22) 0%, rgba(0,255,136,0.12) 50%, transparent 78%)'
-                : 'radial-gradient(ellipse 68% 72% at 50% 50%, rgba(0,255,136,0.2) 0%, rgba(16,185,129,0.08) 52%, transparent 78%)',
-            opacity: 0.45 + auraStrength * 0.5,
-          }}
-        />
-
         <video
           src={PILLAR_VIDEOS.metaphysicsAura}
           autoPlay
@@ -138,35 +114,41 @@ export function MetaphysicsSection({
           aria-label="Corpo energético com os 7 chakras"
           className="h-full w-full object-cover"
         />
+      </div>
 
-        {/* Bottom luminous status ribbon */}
-        <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-4"
-          style={{
-            background:
-              'linear-gradient(180deg, transparent 0%, rgba(5,7,6,0.72) 48%, rgba(5,7,6,0.94) 100%)',
-          }}
-        >
-          <div className="flex items-end justify-between gap-2">
-            <div>
-              <p className="font-mono-num text-[10px] uppercase tracking-[0.18em] text-[#34D399]">
-                Ciclo {stats.cycle.cycleNumber} · {stats.kundaliniStatus}
-              </p>
-              <p className="font-display text-lg font-extrabold text-[#F4F7F4] leading-tight">
-                {stats.cycle.title}
-              </p>
-            </div>
-            <div className="text-right font-mono-num">
-              <p
-                className="text-xl font-extrabold text-[#00FF88] leading-none"
-                style={{ textShadow: '0 0 12px rgba(0,255,136,0.65)' }}
-              >
-                {stats.vibrationalHz} Hz
-              </p>
-              <p className="text-[10px] text-[#A3B3A9] mt-0.5">
-                {stats.unlockedChakrasCount}/7 chakras
-              </p>
-            </div>
+      {/* Info moved cleanly BELOW the 9:16 video */}
+      <div className="w-full max-w-[520px] text-center space-y-3">
+        <div>
+          <p className="font-mono-num text-[10px] uppercase tracking-[0.18em] text-[#34D399]">
+            Corpo Energético · 7 Chakras
+          </p>
+          <h2
+            id="aura-section-heading"
+            className="mt-1 font-display text-lg sm:text-xl font-bold text-[#F4F7F4]"
+          >
+            Aura &amp; Ativação da Kundalini
+          </h2>
+        </div>
+
+        <div className="glass-subtile rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-left">
+          <div>
+            <p className="font-mono-num text-[10px] uppercase tracking-[0.16em] text-[#34D399]">
+              Ciclo {stats.cycle.cycleNumber} · {stats.kundaliniStatus}
+            </p>
+            <p className="font-display text-base sm:text-lg font-extrabold text-[#F4F7F4] leading-tight">
+              {stats.cycle.title}
+            </p>
+          </div>
+          <div className="text-right font-mono-num">
+            <p
+              className="text-xl font-extrabold text-[#00FF88] leading-none"
+              style={{ textShadow: '0 0 12px rgba(0,255,136,0.55)' }}
+            >
+              {stats.vibrationalHz} Hz
+            </p>
+            <p className="text-[11px] text-[#A3B3A9] mt-0.5">
+              {stats.unlockedChakrasCount}/7 chakras
+            </p>
           </div>
         </div>
       </div>
@@ -469,40 +451,13 @@ export function MetaphysicsSection({
     </div>
   );
 
-  const renderBioenergeticsLab = (fullWidth = false) => (
+  const renderBioenergeticsLab = (allowExpand = true) => (
     <section
       aria-labelledby="bioenergetics-lab-heading"
       className="glass-panel-strong rounded-3xl overflow-hidden border border-[#34D399]/38 shadow-[0_0_34px_rgba(0,255,136,0.16)]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-[#34D399]/18">
-        <div>
-          <p className="font-mono-num text-[10px] uppercase tracking-[0.18em] text-[#34D399]">
-            Human Bioenergetics Lab · HUD em tempo real
-          </p>
-          <h2
-            id="bioenergetics-lab-heading"
-            className="font-display text-lg sm:text-xl font-bold text-[#F4F7F4]"
-          >
-            Painel de Energia Oculta
-          </h2>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            unlockAudio();
-            playClickSound(soundEnabled);
-            setExpandedLab(true);
-          }}
-          className="btn-glow-secondary min-h-[38px] inline-flex items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-[#00FF88]"
-        >
-          <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Ampliar HUD</span>
-        </button>
-      </div>
-
-      {/* 16:9 Bioenergetics Video with Real-Time HTML/CSS Telemetry Overlay */}
-      <div className={`relative w-full aspect-video bg-[#050706] ${fullWidth ? '' : ''}`}>
+      {/* Clean 16:9 Bioenergetics Video with ZERO text or overlays */}
+      <div className="relative w-full aspect-video bg-[#050706]">
         <video
           src={PILLAR_VIDEOS.metaphysicsLab}
           autoPlay
@@ -510,61 +465,79 @@ export function MetaphysicsSection({
           muted
           playsInline
           aria-label="Painel de Bioenergética Humana"
-          className="h-full w-full object-cover opacity-85"
+          className="h-full w-full object-cover"
         />
+      </div>
 
-        {/* Subtle dark scrim for guaranteed telemetry legibility */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              'linear-gradient(180deg, rgba(5,7,6,0.72) 0%, rgba(5,7,6,0.18) 38%, rgba(5,7,6,0.22) 62%, rgba(5,7,6,0.88) 100%)',
-          }}
-        />
+      {/* Header & Live Telemetry moved cleanly BELOW the 16:9 video */}
+      <div className="p-5 sm:p-6 space-y-4 border-t border-[#34D399]/18">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="font-mono-num text-[10px] uppercase tracking-[0.18em] text-[#34D399]">
+              Human Bioenergetics Lab · HUD em tempo real
+            </p>
+            <h2
+              id="bioenergetics-lab-heading"
+              className="font-display text-lg sm:text-xl font-bold text-[#F4F7F4]"
+            >
+              Painel de Energia Oculta
+            </h2>
+          </div>
 
-        {/* Top-left & top-right live HUD indicators */}
-        <div className="absolute inset-x-3 sm:inset-x-5 top-3 sm:top-5 flex flex-wrap items-start justify-between gap-2.5">
-          <div className="rounded-xl border border-[#34D399]/35 bg-[#050906]/78 backdrop-blur-md px-3.5 py-2">
+          {allowExpand && (
+            <button
+              type="button"
+              onClick={() => {
+                unlockAudio();
+                playClickSound(soundEnabled);
+                setExpandedLab(true);
+              }}
+              className="btn-glow-secondary min-h-[38px] inline-flex items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-[#00FF88]"
+            >
+              <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Ampliar HUD</span>
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3">
+          <div className="glass-subtile rounded-xl px-3.5 py-2.5">
             <p className="font-mono-num text-[9px] sm:text-[10px] uppercase tracking-[0.16em] text-[#A3B3A9]">
               Frequência Vibracional
             </p>
             <p
-              className={`font-mono-num text-lg sm:text-2xl font-extrabold leading-tight ${
+              className={`mt-1 font-mono-num text-base sm:text-xl font-extrabold leading-tight ${
                 stats.is528Highlight ? 'text-[#FEF08A]' : 'text-[#00FF88]'
               }`}
               style={{
                 textShadow: stats.is528Highlight
-                  ? '0 0 14px rgba(250,204,21,0.65)'
-                  : '0 0 14px rgba(0,255,136,0.6)',
+                  ? '0 0 12px rgba(250,204,21,0.5)'
+                  : '0 0 12px rgba(0,255,136,0.45)',
               }}
             >
-              {stats.vibrationalHz} Hz{' '}
+              {stats.vibrationalHz} Hz
               {stats.is528Highlight && (
-                <span className="text-[10px] font-bold text-[#FACC15]">· 528Hz Zona</span>
+                <span className="ml-1 text-[10px] font-bold text-[#FACC15]">· 528Hz</span>
               )}
             </p>
           </div>
 
-          <div className="rounded-xl border border-[#34D399]/35 bg-[#050906]/78 backdrop-blur-md px-3.5 py-2 text-right">
+          <div className="glass-subtile rounded-xl px-3.5 py-2.5">
             <p className="font-mono-num text-[9px] sm:text-[10px] uppercase tracking-[0.16em] text-[#A3B3A9]">
               Status Kundalini
             </p>
-            <p className="font-display text-sm sm:text-lg font-extrabold text-[#00FF88] inline-flex items-center gap-1.5">
-              <Activity className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
-              <span>{stats.kundaliniStatus}</span>
+            <p className="mt-1 font-display text-sm sm:text-base font-extrabold text-[#00FF88] inline-flex items-center gap-1.5">
+              <Activity className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{stats.kundaliniStatus}</span>
             </p>
           </div>
-        </div>
 
-        {/* Bottom live HUD bar: Energia %, Coerência %, and 7-chakra dots */}
-        <div className="absolute inset-x-3 sm:inset-x-5 bottom-3 sm:bottom-5 grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
-          <div className="rounded-xl border border-[#34D399]/30 bg-[#050906]/80 backdrop-blur-md px-3 py-2">
+          <div className="glass-subtile rounded-xl px-3.5 py-2.5">
             <p className="font-mono-num text-[9px] sm:text-[10px] uppercase text-[#A3B3A9]">
               Nível de Energia
             </p>
-            <div className="mt-1 flex items-center gap-2">
-              <span className="font-mono-num text-sm sm:text-lg font-extrabold text-[#00FF88]">
+            <div className="mt-1.5 flex items-center gap-2">
+              <span className="font-mono-num text-sm sm:text-base font-extrabold text-[#00FF88]">
                 {stats.energyPercent}%
               </span>
               <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
@@ -576,12 +549,12 @@ export function MetaphysicsSection({
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#34D399]/30 bg-[#050906]/80 backdrop-blur-md px-3 py-2">
+          <div className="glass-subtile rounded-xl px-3.5 py-2.5">
             <p className="font-mono-num text-[9px] sm:text-[10px] uppercase text-[#A3B3A9]">
               Coerência do Campo
             </p>
-            <div className="mt-1 flex items-center gap-2">
-              <span className="font-mono-num text-sm sm:text-lg font-extrabold text-[#38BDF8]">
+            <div className="mt-1.5 flex items-center gap-2">
+              <span className="font-mono-num text-sm sm:text-base font-extrabold text-[#38BDF8]">
                 {stats.coherencePercent}%
               </span>
               <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
@@ -593,11 +566,11 @@ export function MetaphysicsSection({
             </div>
           </div>
 
-          <div className="col-span-2 sm:col-span-1 rounded-xl border border-[#34D399]/30 bg-[#050906]/80 backdrop-blur-md px-3 py-2 flex flex-col justify-center">
+          <div className="col-span-2 lg:col-span-1 glass-subtile rounded-xl px-3.5 py-2.5 flex flex-col justify-center">
             <p className="font-mono-num text-[9px] sm:text-[10px] uppercase text-[#A3B3A9]">
               Chakras ({stats.unlockedChakrasCount}/7)
             </p>
-            <div className="mt-1.5 flex items-center gap-1.5">
+            <div className="mt-2 flex items-center gap-1.5">
               {stats.chakras.map((c) => (
                 <span
                   key={c.id}
@@ -618,75 +591,36 @@ export function MetaphysicsSection({
 
   return (
     <div className="space-y-8 sm:space-y-10">
-      {/* Header & Visual Mode Switcher */}
-      <section className="pt-2 flex flex-col items-center text-center">
+      {/* Always-Hybrid Layout: 16:9 Lab on Top, Daily Evolution in Middle, 9:16 Aura Below */}
+      {renderBioenergeticsLab(true)}
+
+      <div className="glass-panel rounded-3xl p-5 sm:p-7 border border-[#34D399]/28">
+        {renderEvolutionPanel()}
+      </div>
+
+      <section
+        aria-labelledby="aura-section-heading"
+        className="glass-panel rounded-3xl p-5 sm:p-8 border border-[#34D399]/28 flex flex-col items-center"
+      >
+        {renderAuraCard()}
+      </section>
+
+      {/* Section Heading moved below the main blocks */}
+      <section className="glass-panel rounded-2xl p-5 sm:p-6 text-center">
         <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#A3B3A9]">
           <span className="font-semibold text-[#34D399]">Pilar 06 · METAFÍSICA</span>
           <span aria-hidden="true">·</span>
           <span>Energia vital &amp; Kundalini · Ciclos de 33 dias</span>
         </div>
 
-        <h1 className="mt-3 font-display text-[clamp(2.25rem,5vw,3.5rem)] font-extrabold leading-[1.05] tracking-tight text-[#F4F7F4]">
+        <h1 className="mt-2 font-display text-[clamp(1.75rem,4vw,2.75rem)] font-extrabold leading-[1.08] tracking-tight text-[#F4F7F4]">
           METAFÍSICA
         </h1>
-        <p className="mt-2.5 max-w-2xl text-base sm:text-[17px] text-[#A3B3A9]">
+        <p className="mt-2 mx-auto max-w-2xl text-sm sm:text-base text-[#A3B3A9]">
           Retenção Seminal e Ativação da Kundalini. Transmute energia em disciplina, foco e
           expansão contínua.
         </p>
-
-        {/* 3 Visual Modes Switcher */}
-        <div className="mt-5 inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-[#34D399]/24 bg-[#07100c]/75 p-1.5 backdrop-blur-md">
-          {VIEW_MODES.map((m) => {
-            const active = viewMode === m.id;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => {
-                  unlockAudio();
-                  playClickSound(soundEnabled);
-                  onChangeViewMode(m.id);
-                }}
-                className={`min-h-[40px] rounded-xl px-4 text-xs font-semibold whitespace-nowrap transition-all ${
-                  active
-                    ? 'btn-glow-primary'
-                    : 'text-[#A3B3A9] hover:text-[#F4F7F4] hover:bg-white/5'
-                }`}
-              >
-                {m.label}
-              </button>
-            );
-          })}
-        </div>
       </section>
-
-      {/* Main Content Based on Selected Mode */}
-      {viewMode === 'hybrid' && (
-        <>
-          <div className="glass-panel rounded-3xl p-5 sm:p-7 border border-[#34D399]/28 grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-8 items-start">
-            <div className="lg:col-span-5">{renderAuraCard(false)}</div>
-            <div className="lg:col-span-7">{renderEvolutionPanel()}</div>
-          </div>
-          {renderBioenergeticsLab(false)}
-        </>
-      )}
-
-      {viewMode === 'aura' && (
-        <div className="glass-panel rounded-3xl p-5 sm:p-7 border border-[#34D399]/28 grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-8 items-start">
-          <div className="lg:col-span-6">{renderAuraCard(true)}</div>
-          <div className="lg:col-span-6">{renderEvolutionPanel()}</div>
-        </div>
-      )}
-
-      {viewMode === 'lab' && (
-        <div className="space-y-6">
-          {renderBioenergeticsLab(true)}
-          <div className="glass-panel rounded-3xl p-5 sm:p-7 border border-[#34D399]/28">
-            {renderEvolutionPanel()}
-          </div>
-        </div>
-      )}
 
       {/* Collapsible Cycle History */}
       <section className="glass-panel rounded-2xl p-5 sm:p-6">
@@ -760,7 +694,7 @@ export function MetaphysicsSection({
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
-            {renderBioenergeticsLab(true)}
+            {renderBioenergeticsLab(false)}
           </div>
         </div>
       )}

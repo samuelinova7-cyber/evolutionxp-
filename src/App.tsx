@@ -84,7 +84,6 @@ import {
   METAPHYSICS_CYCLE_DAYS,
   METAPHYSICS_PRIMARY_GOAL,
   METAPHYSICS_XP_PER_DAY,
-  type MetaphysicsViewMode,
   MINDSET_SESSION_MIN_SECONDS,
   MISSION_COMPLETION_BONUS_XP,
   MONEY_APPROACHES_GOAL,
@@ -1330,20 +1329,6 @@ export default function App() {
     );
   }, [showToast]);
 
-  const handleChangeMetaphysicsViewMode = useCallback((mode: MetaphysicsViewMode) => {
-    setState((prev) => {
-      const nextState: EvolutionState = {
-        ...prev,
-        metaphysics: {
-          ...(prev.metaphysics ?? createDefaultMetaphysicsState()),
-          viewMode: mode,
-        },
-      };
-      stateRef.current = nextState;
-      return nextState;
-    });
-  }, []);
-
   // Derived shared XP & physical stats
   const xp = computeXpBreakdown(state);
   const levelProgress = getLevelForXp(xp.total);
@@ -1769,7 +1754,6 @@ export default function App() {
             soundEnabled={state.soundEnabled}
             onLogDay={handleLogMetaphysicsDay}
             onResetCycle={handleResetMetaphysicsCycle}
-            onChangeViewMode={handleChangeMetaphysicsViewMode}
           />
         )}
       </main>
