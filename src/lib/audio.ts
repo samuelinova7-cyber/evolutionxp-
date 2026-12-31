@@ -950,3 +950,130 @@ export function stopMeditationAmbient(immediate = false): void {
     clearAmbientNodesImmediate(nodes);
   }, (fadeDuration + 0.1) * 1000);
 }
+
+/* =====================================================================
+   METAFÍSICA — MYSTICAL / COSMIC WEB AUDIO SYNTHESIS
+   ===================================================================== */
+
+/**
+ * Soft ethereal crystalline chord played upon entering the Metafísica tab.
+ */
+export function playMetaphysicsEnterSound(enabled: boolean): void {
+  const ctx = ensureRunning(enabled);
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const notes = [
+    { freq: 196.0, delay: 0.0, dur: 1.5, vol: 0.042, type: 'sine' as OscillatorType },   // G3
+    { freq: 293.66, delay: 0.06, dur: 1.4, vol: 0.038, type: 'sine' as OscillatorType }, // D4
+    { freq: 432.0, delay: 0.14, dur: 1.35, vol: 0.044, type: 'triangle' as OscillatorType }, // A4-432
+    { freq: 659.25, delay: 0.22, dur: 1.25, vol: 0.028, type: 'sine' as OscillatorType }, // E5 shimmer
+  ];
+  notes.forEach((n) => {
+    playTone(ctx, {
+      type: n.type,
+      startFreq: n.freq,
+      startTime: now + n.delay,
+      duration: n.dur,
+      volume: n.vol,
+      attack: 0.09,
+    });
+  });
+}
+
+/**
+ * Ascending harmonic chime with high shimmer for "Registrar Dia +1".
+ * Pitch subtly rises with overall progress toward 99 days.
+ */
+export function playMetaphysicsDaySound(enabled: boolean, progressRatio = 0): void {
+  const ctx = ensureRunning(enabled);
+  if (!ctx) return;
+
+  const clamped = Math.max(0, Math.min(1, progressRatio));
+  const root = 396 + clamped * 165; // 396 Hz -> ~561 Hz
+  const now = ctx.currentTime;
+
+  playTone(ctx, {
+    type: 'sine',
+    startFreq: root,
+    endFreq: root * 1.02,
+    startTime: now,
+    duration: 0.55,
+    volume: 0.072,
+    attack: 0.02,
+  });
+  playTone(ctx, {
+    type: 'triangle',
+    startFreq: root * 1.25,
+    startTime: now + 0.07,
+    duration: 0.5,
+    volume: 0.056,
+    attack: 0.02,
+  });
+  playTone(ctx, {
+    type: 'sine',
+    startFreq: root * 1.5,
+    startTime: now + 0.14,
+    duration: 0.65,
+    volume: 0.05,
+    attack: 0.02,
+  });
+  playTone(ctx, {
+    type: 'sine',
+    startFreq: root * 2.0,
+    endFreq: root * 2.03,
+    startTime: now + 0.2,
+    duration: 0.72,
+    volume: 0.036,
+    attack: 0.025,
+  });
+}
+
+/**
+ * Epic cosmic/zen fanfare for unlocking a 33, 66, 99 or 132+ day milestone.
+ */
+export function playMetaphysicsMilestoneSound(enabled: boolean): void {
+  const ctx = ensureRunning(enabled);
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  // Deep resonant foundation lift
+  playTone(ctx, {
+    type: 'triangle',
+    startFreq: 108.0,
+    endFreq: 216.0,
+    startTime: now,
+    duration: 2.8,
+    volume: 0.065,
+    attack: 0.12,
+  });
+  // Ascending Solfeggio harmonic wave
+  const chord = [
+    { freq: 396.0, delay: 0.08, dur: 2.2, vol: 0.052 },
+    { freq: 417.0, delay: 0.22, dur: 2.0, vol: 0.044 },
+    { freq: 528.0, delay: 0.36, dur: 2.6, vol: 0.072 },
+    { freq: 639.0, delay: 0.52, dur: 2.5, vol: 0.062 },
+    { freq: 741.0, delay: 0.68, dur: 2.4, vol: 0.052 },
+    { freq: 852.0, delay: 0.84, dur: 2.3, vol: 0.048 },
+    { freq: 963.0, delay: 1.0, dur: 2.6, vol: 0.058 },
+  ];
+  chord.forEach((n, idx) => {
+    playTone(ctx, {
+      type: idx === 2 || idx === chord.length - 1 ? 'triangle' : 'sine',
+      startFreq: n.freq,
+      startTime: now + n.delay,
+      duration: n.dur,
+      volume: n.vol,
+      attack: 0.05,
+    });
+  });
+  // High luminous crown shimmer
+  playTone(ctx, {
+    type: 'sine',
+    startFreq: 1926.0,
+    startTime: now + 1.12,
+    duration: 1.8,
+    volume: 0.025,
+    attack: 0.08,
+  });
+}

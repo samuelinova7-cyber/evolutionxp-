@@ -13,6 +13,7 @@ import {
   formatNumber,
   getLastNDaysKeys,
   getLevelForXp,
+  getMetaphysicsStats,
   getMindsetDayStats,
   getMonthFinancials,
   getMonthKey,
@@ -20,7 +21,9 @@ import {
   getTodayKey,
   getVideoDayStats,
   LEVELS,
+  METAPHYSICS_PRIMARY_GOAL,
   MONEY_MONTHLY_GOAL_BRL,
+  PILLAR_VIDEOS,
   SQUAT_TOTAL_GOAL,
   type TierId,
   TIERS,
@@ -28,6 +31,7 @@ import {
   VIDEO_DAILY_GOAL,
   type XpBreakdown,
 } from '../lib/evolution';
+import { PillarVideoBadge } from './PillarVideoBadge';
 
 interface OverviewSectionProps {
   state: EvolutionState;
@@ -81,6 +85,8 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
 
   const last14Keys = getLastNDaysKeys(14);
 
+  const metaStats = getMetaphysicsStats(state.metaphysics);
+
   const pillars: {
     id: AppTab;
     code: string;
@@ -89,6 +95,7 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
     percent: number;
     metric: string;
     xpValue: number;
+    videoSrc: string;
   }[] = [
     {
       id: 'physical',
@@ -98,6 +105,7 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
       percent: combinedPhysicalPct,
       metric: `${physicalReps}/${TOTAL_MISSION_GOAL} reps · ${squatsStats.totalReps}/${SQUAT_TOTAL_GOAL} agach.`,
       xpValue: xp.physical + xp.squats,
+      videoSrc: PILLAR_VIDEOS.physical,
     },
     {
       id: 'mindset',
@@ -107,6 +115,7 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
       percent: mindsetStats.percent,
       metric: `${mindsetStats.completedSessions} / 3 sessões`,
       xpValue: xp.mindset,
+      videoSrc: PILLAR_VIDEOS.mindset,
     },
     {
       id: 'hydration',
@@ -116,6 +125,7 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
       percent: hydrationPct,
       metric: `${formatLiters(hydrationToday.volumeMl)} / ${formatLiters(hydrationGoal)}`,
       xpValue: xp.hydration,
+      videoSrc: PILLAR_VIDEOS.hydration,
     },
     {
       id: 'money',
@@ -125,6 +135,7 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
       percent: moneyStats.goalPercent,
       metric: `${formatCurrencyShort(moneyStats.consolidatedBrl, 'BRL')} · ${moneyStats.closingCount} vendas`,
       xpValue: xp.money,
+      videoSrc: PILLAR_VIDEOS.money,
     },
     {
       id: 'videos',
@@ -134,6 +145,17 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
       percent: videosStats.percent,
       metric: `${videosStats.completedCount} / ${VIDEO_DAILY_GOAL} vídeos hoje`,
       xpValue: xp.videos,
+      videoSrc: PILLAR_VIDEOS.videos,
+    },
+    {
+      id: 'metaphysics',
+      code: '06',
+      name: 'METAFÍSICA',
+      summary: 'Retenção Seminal & Ativação da Kundalini',
+      percent: metaStats.overall99Percent,
+      metric: `Dia ${metaStats.days} / ${METAPHYSICS_PRIMARY_GOAL} · ${metaStats.vibrationalHz} Hz`,
+      xpValue: xp.metaphysics,
+      videoSrc: PILLAR_VIDEOS.metaphysicsAura,
     },
   ];
 
@@ -144,6 +166,7 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
     { label: 'Hydration', value: xp.hydration, color: '#10B981' },
     { label: 'Money', value: xp.money, color: '#059669' },
     { label: 'Vídeos', value: xp.videos, color: '#FACC15' },
+    { label: 'Metafísica', value: xp.metaphysics, color: '#A855F7' },
   ];
 
   return (
@@ -157,10 +180,10 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
         </div>
 
         <h1 className="mt-3 font-display text-[clamp(2.25rem,5vw,3.75rem)] font-extrabold leading-[1.06] tracking-tight text-[#F4F7F4] [text-wrap:balance]">
-          Evolução física, mental, criativa e financeira.
+          Evolução física, mental, energética e financeira.
         </h1>
         <p className="mt-3 max-w-2xl text-base sm:text-[17px] leading-relaxed text-[#A3B3A9]">
-          Cinco pilares integrados, um único saldo de experiência e progressão até o Nível 33.
+          Seis pilares integrados, um único saldo de experiência e progressão até o Nível 33.
         </p>
 
         {/* Global Golden Luminous XP Card — Liquid Glass */}
@@ -270,10 +293,10 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
         </div>
       </section>
 
-      {/* Five Core Pillars (Interactive Blocks) */}
+      {/* Six Core Pillars (Interactive Blocks with Video Badges) */}
       <section aria-labelledby="pillars-heading" className="space-y-5">
         <h2 id="pillars-heading" className="font-display text-2xl font-bold text-[#F4F7F4]">
-          Os cinco pilares
+          Os seis pilares
         </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch">
@@ -285,23 +308,33 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
               className="glass-interactive group text-left flex flex-col justify-between rounded-2xl p-5 sm:p-6 focus-visible:outline-2 focus-visible:outline-[#00FF88]"
             >
               <div>
-                <div className="flex items-center justify-between gap-3 text-xs">
-                  <span className="font-mono-num font-bold text-[#34D399]">
-                    {pillar.code} · {pillar.xpValue} XP
-                  </span>
-                  <span
-                    className={`font-mono-num font-bold ${
-                      pillar.percent >= 100 ? 'text-[#FACC15]' : 'text-[#00FF88]'
-                    }`}
-                  >
-                    {pillar.percent}%
-                  </span>
-                </div>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="font-mono-num font-bold text-[#34D399]">
+                        {pillar.code} · {pillar.xpValue} XP
+                      </span>
+                      <span
+                        className={`font-mono-num font-bold ${
+                          pillar.percent >= 100 ? 'text-[#FACC15]' : 'text-[#00FF88]'
+                        }`}
+                      >
+                        {pillar.percent}%
+                      </span>
+                    </div>
 
-                <h3 className="mt-2 font-display text-xl sm:text-2xl font-bold text-[#F4F7F4] group-hover:text-[#00FF88] transition-colors">
-                  {pillar.name}
-                </h3>
-                <p className="mt-1 text-sm text-[#A3B3A9]">{pillar.summary}</p>
+                    <h3 className="mt-2 font-display text-xl font-bold text-[#F4F7F4] group-hover:text-[#00FF88] transition-colors">
+                      {pillar.name}
+                    </h3>
+                    <p className="mt-1 text-xs sm:text-sm text-[#A3B3A9]">{pillar.summary}</p>
+                  </div>
+
+                  <PillarVideoBadge
+                    src={pillar.videoSrc}
+                    label={pillar.name}
+                    className="h-14 w-14 sm:h-16 sm:w-16 shrink-0 shadow-[0_0_20px_rgba(0,255,136,0.22)]"
+                  />
+                </div>
 
                 <div className="evo-progress-track mt-5 h-2 w-full overflow-hidden rounded-full">
                   <div
@@ -416,7 +449,7 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
               Sistema de níveis (1 a 33)
             </h2>
             <p className="mt-1 text-sm text-[#A3B3A9]">
-              Seis patamares evolutivos alimentados por todos os cinco pilares.
+              Seis patamares evolutivos alimentados por todos os seis pilares.
             </p>
           </div>
           <span className="font-mono-num text-xs font-semibold text-[#FACC15]">

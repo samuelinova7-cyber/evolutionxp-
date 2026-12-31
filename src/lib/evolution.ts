@@ -22,6 +22,11 @@ export const SQUAT_XP_PER_BLOCK_BONUS = 15; // ao bater 50/50 de cada bloco
 export const SQUAT_DAILY_BONUS_XP = 30; // bônus extra ao bater 150/150
 export const SQUAT_REPS_PER_XP = 5; // +1 XP proporcional a cada 5 repetições
 
+export const METAPHYSICS_CYCLE_DAYS = 33;
+export const METAPHYSICS_PRIMARY_GOAL = 99;
+export const METAPHYSICS_XP_PER_DAY = 25;
+export const METAPHYSICS_CYCLE_BONUS_XP = 150;
+
 export const MONEY_MONTHLY_GOAL_BRL = 5000;
 export const MONEY_APPROACHES_GOAL = 100;
 export const MONEY_PRESENTATIONS_GOAL = 50;
@@ -47,9 +52,21 @@ export const PILLAR_VIDEOS = {
     'https://res.cloudinary.com/ojr5viii/video/upload/v1798600098/Add_rotation_and_camera_zoom_fc332310.mp4',
   videos:
     'https://res.cloudinary.com/ojr5viii/video/upload/v1798600461/Aplicar_movimento_girat%C3%B3rio_ao_%C3%AD__eb266332.mp4',
+  metaphysicsAura:
+    'https://res.cloudinary.com/ojr5viii/video/upload/v1798734035/Animate_energy_and_chakras_4fa6ffed_1.mp4',
+  metaphysicsLab:
+    'https://res.cloudinary.com/ojr5viii/video/upload/v1798734043/Adicionar_movimentos_leves_16_9_af61448d.mp4',
 } as const;
 
-export type AppTab = 'overview' | 'physical' | 'mindset' | 'hydration' | 'money' | 'videos';
+export type AppTab =
+  | 'overview'
+  | 'physical'
+  | 'mindset'
+  | 'hydration'
+  | 'money'
+  | 'videos'
+  | 'metaphysics';
+export type MetaphysicsViewMode = 'hybrid' | 'aura' | 'lab';
 export type ExerciseId = 'pushups' | 'pullups';
 export type SquatBlockId = 'right' | 'left' | 'both';
 export type MeditationSessionId = 'morning' | 'daily' | 'night';
@@ -469,6 +486,237 @@ export interface EvolutionState {
 
   // Pillar 06 — Agachamentos (150/dia)
   squatsHistory: Record<string, SquatDayRecord>;
+
+  // Pillar 06 — Metafísica (Retenção Seminal & Kundalini — NÃO reseta à meia-noite)
+  metaphysics: MetaphysicsState;
+}
+
+export interface ChakraMeta {
+  id: string;
+  index: number;
+  name: string;
+  sanskrit: string;
+  hz: number;
+  color: string;
+  glow: string;
+  activationDay: number;
+  focus: string;
+}
+
+export const CHAKRAS_META: ChakraMeta[] = [
+  {
+    id: 'root',
+    index: 1,
+    name: 'Raiz',
+    sanskrit: 'Muladhara',
+    hz: 396,
+    color: '#EF4444',
+    glow: 'rgba(239, 68, 68, 0.58)',
+    activationDay: 1,
+    focus: 'Base, vitalidade e enraizamento',
+  },
+  {
+    id: 'sacral',
+    index: 2,
+    name: 'Sacral',
+    sanskrit: 'Svadhisthana',
+    hz: 417,
+    color: '#F97316',
+    glow: 'rgba(249, 115, 22, 0.58)',
+    activationDay: 15,
+    focus: 'Transmutação criativa e fluxo',
+  },
+  {
+    id: 'solar',
+    index: 3,
+    name: 'Plexo Solar',
+    sanskrit: 'Manipura',
+    hz: 528,
+    color: '#FACC15',
+    glow: 'rgba(250, 204, 21, 0.62)',
+    activationDay: 30,
+    focus: 'Vontade, poder pessoal e foco',
+  },
+  {
+    id: 'heart',
+    index: 4,
+    name: 'Cardíaco',
+    sanskrit: 'Anahata',
+    hz: 639,
+    color: '#10B981',
+    glow: 'rgba(16, 185, 129, 0.62)',
+    activationDay: 45,
+    focus: 'Coerência emocional e harmonia',
+  },
+  {
+    id: 'throat',
+    index: 5,
+    name: 'Laríngeo',
+    sanskrit: 'Vishuddha',
+    hz: 741,
+    color: '#38BDF8',
+    glow: 'rgba(56, 189, 248, 0.6)',
+    activationDay: 60,
+    focus: 'Clareza mental e expressão autêntica',
+  },
+  {
+    id: 'thirdEye',
+    index: 6,
+    name: 'Terceiro Olho',
+    sanskrit: 'Ajna',
+    hz: 852,
+    color: '#6366F1',
+    glow: 'rgba(99, 102, 241, 0.62)',
+    activationDay: 75,
+    focus: 'Intuição, presença e lucidez',
+  },
+  {
+    id: 'crown',
+    index: 7,
+    name: 'Coronário',
+    sanskrit: 'Sahasrara',
+    hz: 963,
+    color: '#A855F7',
+    glow: 'rgba(168, 85, 247, 0.65)',
+    activationDay: 90,
+    focus: 'Maestria e expansão plena',
+  },
+];
+
+export interface MetaphysicsCycleHistoryEntry {
+  id: string;
+  days: number;
+  cycleLabel: string;
+  startedAt: string;
+  endedAt: string;
+  timestamp: number;
+}
+
+export interface MetaphysicsState {
+  currentDays: number;
+  bestStreak: number;
+  totalDaysLogged: number;
+  startDate: string | null;
+  lastLoggedDate: string | null;
+  awardedMilestones: number[];
+  cycleHistory: MetaphysicsCycleHistoryEntry[];
+  viewMode: MetaphysicsViewMode;
+}
+
+export function createDefaultMetaphysicsState(): MetaphysicsState {
+  return {
+    currentDays: 0,
+    bestStreak: 0,
+    totalDaysLogged: 0,
+    startDate: null,
+    lastLoggedDate: null,
+    awardedMilestones: [],
+    cycleHistory: [],
+    viewMode: 'hybrid',
+  };
+}
+
+export function getCycleInfoForDays(days: number): {
+  cycleNumber: number;
+  title: string;
+  subtitle: string;
+  rangeStart: number;
+  rangeEnd: number;
+} {
+  if (days <= 33) {
+    return {
+      cycleNumber: 1,
+      title: 'Despertar & Fundação',
+      subtitle: 'Foco na base e energia vital',
+      rangeStart: 1,
+      rangeEnd: 33,
+    };
+  }
+  if (days <= 66) {
+    return {
+      cycleNumber: 2,
+      title: 'Ascensão & Canalização',
+      subtitle: 'Clareza mental, magnetismo e expansão',
+      rangeStart: 34,
+      rangeEnd: 66,
+    };
+  }
+  if (days <= 99) {
+    return {
+      cycleNumber: 3,
+      title: 'Maestria da Kundalini',
+      subtitle: 'Meta principal de 99 dias',
+      rangeStart: 67,
+      rangeEnd: 99,
+    };
+  }
+  const cycleNumber = Math.ceil(days / METAPHYSICS_CYCLE_DAYS);
+  const rangeStart = (cycleNumber - 1) * METAPHYSICS_CYCLE_DAYS + 1;
+  const rangeEnd = cycleNumber * METAPHYSICS_CYCLE_DAYS;
+  return {
+    cycleNumber,
+    title: 'Transcendência',
+    subtitle: `Ciclo infinito ${cycleNumber} (${rangeStart}–${rangeEnd} dias)`,
+    rangeStart,
+    rangeEnd,
+  };
+}
+
+export function getMetaphysicsStats(meta: MetaphysicsState | undefined) {
+  const safe = meta ?? createDefaultMetaphysicsState();
+  const days = Math.max(0, safe.currentDays);
+  const cycle = getCycleInfoForDays(days === 0 ? 1 : days);
+  const dayInCycle =
+    days === 0 ? 0 : days % METAPHYSICS_CYCLE_DAYS === 0 ? METAPHYSICS_CYCLE_DAYS : days % METAPHYSICS_CYCLE_DAYS;
+  const cyclePercent = Math.min(100, Math.round((dayInCycle / METAPHYSICS_CYCLE_DAYS) * 100));
+  const overall99Percent = Math.min(100, Math.round((days / METAPHYSICS_PRIMARY_GOAL) * 100));
+  const nextMilestone =
+    days === 0
+      ? METAPHYSICS_CYCLE_DAYS
+      : Math.ceil((days + 1) / METAPHYSICS_CYCLE_DAYS) * METAPHYSICS_CYCLE_DAYS;
+
+  // Dynamic bioenergetics telemetry scaling from 0 to 99+ days
+  const ratio = Math.min(1, days / METAPHYSICS_PRIMARY_GOAL);
+  const vibrationalHz = Math.round(396 + ratio * (963 - 396));
+  const is528Highlight = vibrationalHz >= 505 && vibrationalHz <= 555;
+  const energyPercent = Math.min(100, Math.round(days === 0 ? 12 : 12 + ratio * 88));
+  const coherencePercent = Math.min(100, Math.round(days === 0 ? 18 : 18 + ratio * 82));
+
+  let kundaliniStatus: 'Dormente' | 'Despertando' | 'Ascendente' | 'Expansão' | 'Pleno' = 'Dormente';
+  if (days >= 99) kundaliniStatus = 'Pleno';
+  else if (days >= 66) kundaliniStatus = 'Expansão';
+  else if (days >= 33) kundaliniStatus = 'Ascendente';
+  else if (days >= 14) kundaliniStatus = 'Despertando';
+
+  const chakras = CHAKRAS_META.map((c, i) => {
+    const start = i === 0 ? 0 : c.activationDay - 1;
+    const end = i === CHAKRAS_META.length - 1 ? 99 : CHAKRAS_META[i + 1].activationDay - 1;
+    const span = Math.max(1, end - start);
+    const activation = days === 0 ? (i === 0 ? 0.16 : 0) : Math.max(0, Math.min(1, (days - start) / span));
+    const isUnlocked = days >= c.activationDay;
+    const isFull = days >= end || (i === CHAKRAS_META.length - 1 && days >= 99);
+    return { ...c, activation, isUnlocked, isFull };
+  });
+
+  const unlockedChakrasCount = chakras.filter((c) => c.isUnlocked).length;
+
+  return {
+    days,
+    bestStreak: Math.max(safe.bestStreak, days),
+    cycle,
+    dayInCycle,
+    cyclePercent,
+    overall99Percent,
+    nextMilestone,
+    vibrationalHz,
+    is528Highlight,
+    energyPercent,
+    coherencePercent,
+    kundaliniStatus,
+    chakras,
+    unlockedChakrasCount,
+    auraIntensity: Math.min(1, days / METAPHYSICS_PRIMARY_GOAL),
+  };
 }
 
 export function getTodayKey(date: Date = new Date()): string {
@@ -597,6 +845,7 @@ export const DEFAULT_STATE: EvolutionState = {
   moneyMonths: {},
   videosHistory: {},
   squatsHistory: {},
+  metaphysics: createDefaultMetaphysicsState(),
 };
 
 export interface XpBreakdown {
@@ -606,6 +855,7 @@ export interface XpBreakdown {
   money: number;
   videos: number;
   squats: number;
+  metaphysics: number;
   total: number;
 }
 
@@ -692,6 +942,14 @@ export function computeSquatsXp(state: EvolutionState): number {
   return xp;
 }
 
+export function computeMetaphysicsXp(state: EvolutionState): number {
+  const meta = state.metaphysics ?? createDefaultMetaphysicsState();
+  return (
+    Math.max(0, meta.totalDaysLogged) * METAPHYSICS_XP_PER_DAY +
+    meta.awardedMilestones.length * METAPHYSICS_CYCLE_BONUS_XP
+  );
+}
+
 export function computeXpBreakdown(state: EvolutionState): XpBreakdown {
   const physical = computePhysicalXp(state);
   const mindset = computeMindsetXp(state);
@@ -699,6 +957,7 @@ export function computeXpBreakdown(state: EvolutionState): XpBreakdown {
   const money = computeMoneyXp(state);
   const videos = computeVideosXp(state);
   const squats = computeSquatsXp(state);
+  const metaphysics = computeMetaphysicsXp(state);
   return {
     physical,
     mindset,
@@ -706,7 +965,8 @@ export function computeXpBreakdown(state: EvolutionState): XpBreakdown {
     money,
     videos,
     squats,
-    total: physical + mindset + hydration + money + videos + squats,
+    metaphysics,
+    total: physical + mindset + hydration + money + videos + squats + metaphysics,
   };
 }
 
@@ -1084,6 +1344,37 @@ function normalizeState(parsed: Partial<EvolutionState>): EvolutionState {
       parsed.squatsHistory && typeof parsed.squatsHistory === 'object'
         ? parsed.squatsHistory
         : {},
+    metaphysics: (() => {
+      const raw = parsed.metaphysics;
+      if (!raw || typeof raw !== 'object') return createDefaultMetaphysicsState();
+      const currentDays =
+        typeof raw.currentDays === 'number' && Number.isFinite(raw.currentDays)
+          ? Math.max(0, Math.floor(raw.currentDays))
+          : 0;
+      const bestStreak =
+        typeof raw.bestStreak === 'number' && Number.isFinite(raw.bestStreak)
+          ? Math.max(currentDays, Math.floor(raw.bestStreak))
+          : currentDays;
+      const totalDaysLogged =
+        typeof raw.totalDaysLogged === 'number' && Number.isFinite(raw.totalDaysLogged)
+          ? Math.max(currentDays, Math.floor(raw.totalDaysLogged))
+          : currentDays;
+      return {
+        currentDays,
+        bestStreak,
+        totalDaysLogged,
+        startDate: typeof raw.startDate === 'string' ? raw.startDate : null,
+        lastLoggedDate: typeof raw.lastLoggedDate === 'string' ? raw.lastLoggedDate : null,
+        awardedMilestones: Array.isArray(raw.awardedMilestones)
+          ? raw.awardedMilestones.filter((n): n is number => typeof n === 'number' && n > 0)
+          : [],
+        cycleHistory: Array.isArray(raw.cycleHistory) ? raw.cycleHistory : [],
+        viewMode:
+          raw.viewMode === 'hybrid' || raw.viewMode === 'aura' || raw.viewMode === 'lab'
+            ? raw.viewMode
+            : 'hybrid',
+      };
+    })(),
   };
 }
 

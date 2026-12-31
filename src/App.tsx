@@ -7,6 +7,7 @@ import {
   Dumbbell,
   LayoutGrid,
   RotateCcw,
+  Sparkles,
   Trophy,
   TrendingUp,
   Volume2,
@@ -16,6 +17,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ExerciseCard } from './components/ExerciseCard';
 import { HydrationSection } from './components/HydrationSection';
 import { LevelUpModal } from './components/LevelUpModal';
+import { MetaphysicsMilestoneModal } from './components/MetaphysicsMilestoneModal';
+import { MetaphysicsSection } from './components/MetaphysicsSection';
 import { MindsetSection } from './components/MindsetSection';
 import { MissionCompleteModal } from './components/MissionCompleteModal';
 import { MoneySection } from './components/MoneySection';
@@ -34,6 +37,9 @@ import {
   playHoverSound,
   playLevelUpSound,
   playMeditationCompleteSound,
+  playMetaphysicsDaySound,
+  playMetaphysicsEnterSound,
+  playMetaphysicsMilestoneSound,
   playMissionCompleteSound,
   playPartialGoalSound,
   playSaveResetSound,
@@ -53,6 +59,7 @@ import {
   type ClosingEntry,
   computeTotalXp,
   computeXpBreakdown,
+  createDefaultMetaphysicsState,
   createEmptyHydrationDay,
   createEmptyMindsetDay,
   createEmptyMoneyMonth,
@@ -64,6 +71,7 @@ import {
   type ExchangeRates,
   type ExerciseId,
   formatNumber,
+  getCycleInfoForDays,
   getLevelForXp,
   getMonthFinancials,
   getSquatDayStats,
@@ -72,6 +80,11 @@ import {
   type LevelInfo,
   loadEvolutionState,
   type MeditationSessionId,
+  METAPHYSICS_CYCLE_BONUS_XP,
+  METAPHYSICS_CYCLE_DAYS,
+  METAPHYSICS_PRIMARY_GOAL,
+  METAPHYSICS_XP_PER_DAY,
+  type MetaphysicsViewMode,
   MINDSET_SESSION_MIN_SECONDS,
   MISSION_COMPLETION_BONUS_XP,
   MONEY_APPROACHES_GOAL,
@@ -98,6 +111,7 @@ const NAV_ITEMS: { id: AppTab; label: string; shortLabel: string }[] = [
   { id: 'hydration', label: 'Hydration', shortLabel: 'Água' },
   { id: 'money', label: 'Money', shortLabel: 'Money' },
   { id: 'videos', label: 'Vídeos Diários', shortLabel: 'Vídeos' },
+  { id: 'metaphysics', label: 'Metafísica', shortLabel: 'Meta.' },
 ];
 
 export default function App() {
@@ -108,6 +122,7 @@ export default function App() {
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [leveledUpInfo, setLeveledUpInfo] = useState<LevelInfo | null>(null);
   const [levelUpModalLevel, setLevelUpModalLevel] = useState<LevelInfo | null>(null);
+  const [metaphysicsMilestone, setMetaphysicsMilestone] = useState<number | null>(null);
   const [toast, setToast] = useState<{ title: string; subtitle: string } | null>(null);
   const [xpPopups, setXpPopups] = useState<{ id: number; amount: number }[]>([]);
   const [countdown, setCountdown] = useState<string>(() => getTimeUntilMidnight());
@@ -250,7 +265,9 @@ export default function App() {
 
   const handleNavigate = useCallback((tab: AppTab) => {
     unlockAudio();
-    if (tab !== activeTab) {
+    if (tab === 'metaphysics' && tab !== activeTab) {
+      playMetaphysicsEnterSound(stateRef.current.soundEnabled);
+    } else if (tab !== activeTab) {
       playTabWhooshSound(stateRef.current.soundEnabled);
     } else {
       playClickSound(stateRef.current.soundEnabled);
@@ -1224,6 +1241,109 @@ export default function App() {
     });
   }, []);
 
+  // ---------- PILLAR 06: METAFÍSICA (NO midnight auto-reset) ----------
+  const handleLogMetaphysicsDay = useCallback(() => {
+    unlockAudio();
+    const prev = stateRef.current;
+    const meta = prev.metaphysics ?? createDefaultMetaphysicsState();
+    const todayKey = getTodayKey();
+    const nextDays = meta.currentDays + 1;
+    const nextBest = Math.max(meta.bestStreak, nextDays);
+    const isMilestone =
+      nextDays > 0 &&
+      nextDays % METAPHYSICS_CYCLE_DAYS === 0 &&
+      !meta.awardedMilestones.includes(nextDays);
+    const nextMilestones = isMilestone
+      ? [...meta.awardedMilestones, nextDays]
+      : meta.awardedMilestones;
+
+    applyStateUpdate(
+      (current) => ({
+        ...current,
+        metaphysics: {
+          ...(current.metaphysics ?? createDefaultMetaphysicsState()),
+          currentDays: nextDays,
+          bestStreak: nextBest,
+          totalDaysLogged: meta.totalDaysLogged + 1,
+          startDate: meta.startDate ?? todayKey,
+          lastLoggedDate: todayKey,
+          awardedMilestones: nextMilestones,
+        },
+      }),
+      {
+        playSound: (enabled) => {
+          if (isMilestone) playMetaphysicsMilestoneSound(enabled);
+          else playMetaphysicsDaySound(enabled, nextDays / METAPHYSICS_PRIMARY_GOAL);
+        },
+        toastOnBonus: isMilestone
+          ? {
+              title: `Marco de ${nextDays} dias concluído!`,
+              subtitle: `+${METAPHYSICS_XP_PER_DAY} XP dia · +${METAPHYSICS_CYCLE_BONUS_XP} XP bônus`,
+            }
+          : {
+              title: `Dia ${nextDays} registrado!`,
+              subtitle: `+${METAPHYSICS_XP_PER_DAY} XP de energia vital`,
+            },
+        suppressLevelModal: isMilestone,
+      }
+    );
+
+    if (isMilestone) {
+      setMetaphysicsMilestone(nextDays);
+    }
+  }, [applyStateUpdate]);
+
+  const handleResetMetaphysicsCycle = useCallback(() => {
+    unlockAudio();
+    const prev = stateRef.current;
+    const meta = prev.metaphysics ?? createDefaultMetaphysicsState();
+    if (meta.currentDays <= 0) return;
+
+    const todayKey = getTodayKey();
+    const cycleInfo = getCycleInfoForDays(meta.currentDays);
+    const entry = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      days: meta.currentDays,
+      cycleLabel: `Ciclo ${cycleInfo.cycleNumber} · ${cycleInfo.title}`,
+      startedAt: meta.startDate ?? todayKey,
+      endedAt: todayKey,
+      timestamp: Date.now(),
+    };
+
+    const nextState: EvolutionState = {
+      ...prev,
+      metaphysics: {
+        ...meta,
+        // Keep bestStreak, totalDaysLogged, and awardedMilestones intact so XP & Level never drop
+        currentDays: 0,
+        startDate: null,
+        lastLoggedDate: null,
+        cycleHistory: [...meta.cycleHistory, entry],
+      },
+    };
+    stateRef.current = nextState;
+    setState(nextState);
+    playSaveResetSound(prev.soundEnabled);
+    showToast(
+      'Ciclo salvo no histórico e reiniciado!',
+      `${entry.days} dias arquivados · Recorde e XP mantidos`
+    );
+  }, [showToast]);
+
+  const handleChangeMetaphysicsViewMode = useCallback((mode: MetaphysicsViewMode) => {
+    setState((prev) => {
+      const nextState: EvolutionState = {
+        ...prev,
+        metaphysics: {
+          ...(prev.metaphysics ?? createDefaultMetaphysicsState()),
+          viewMode: mode,
+        },
+      };
+      stateRef.current = nextState;
+      return nextState;
+    });
+  }, []);
+
   // Derived shared XP & physical stats
   const xp = computeXpBreakdown(state);
   const levelProgress = getLevelForXp(xp.total);
@@ -1641,6 +1761,17 @@ export default function App() {
             onUpdateVideoTitle={handleUpdateVideoTitle}
           />
         )}
+
+        {activeTab === 'metaphysics' && (
+          <MetaphysicsSection
+            metaphysics={state.metaphysics ?? createDefaultMetaphysicsState()}
+            totalMetaphysicsXp={xp.metaphysics}
+            soundEnabled={state.soundEnabled}
+            onLogDay={handleLogMetaphysicsDay}
+            onResetCycle={handleResetMetaphysicsCycle}
+            onChangeViewMode={handleChangeMetaphysicsViewMode}
+          />
+        )}
       </main>
 
       {/* Footer */}
@@ -1670,7 +1801,7 @@ export default function App() {
         aria-label="Navegação móvel"
         className="glass-nav-bottom md:hidden fixed bottom-0 left-0 right-0 z-30"
       >
-        <div className="grid grid-cols-6 h-16">
+        <div className="grid grid-cols-7 h-16">
           {NAV_ITEMS.map((item) => {
             const isActive = activeTab === item.id;
             const Icon =
@@ -1684,7 +1815,9 @@ export default function App() {
                       ? Droplets
                       : item.id === 'videos'
                         ? Clapperboard
-                        : TrendingUp;
+                        : item.id === 'metaphysics'
+                          ? Sparkles
+                          : TrendingUp;
             return (
               <button
                 key={item.id}
@@ -1741,7 +1874,13 @@ export default function App() {
         ))}
       </div>
 
-      {/* Celebratory Level-Up Modal (automatic across all 5 pillars) */}
+      {/* Metafísica 33/66/99+ Milestone Celebration Modal */}
+      <MetaphysicsMilestoneModal
+        milestoneDays={metaphysicsMilestone}
+        onClose={() => setMetaphysicsMilestone(null)}
+      />
+
+      {/* Celebratory Level-Up Modal (automatic across all 6 pillars) */}
       <LevelUpModal
         level={levelUpModalLevel}
         xp={xp}
