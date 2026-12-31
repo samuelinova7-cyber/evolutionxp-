@@ -1,4 +1,14 @@
-import { Check, Minus, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  History,
+  Minus,
+  Plus,
+  RefreshCw,
+  SlidersHorizontal,
+  Trash2,
+} from 'lucide-react';
 import { useState } from 'react';
 import { playErrorSound } from '../lib/audio';
 import {
@@ -36,9 +46,11 @@ interface MoneySectionProps {
   soundEnabled: boolean;
   onToggleApproach: (monthKey: string, num: number) => void;
   onQuickAddApproaches: (monthKey: string, amount: number) => void;
+  onResetApproaches: (monthKey: string) => void;
   onAddPresentation: (monthKey: string, note: string) => void;
   onRemoveLastPresentation: (monthKey: string) => void;
   onDeletePresentation: (monthKey: string, id: string) => void;
+  onResetContacts: (monthKey: string) => void;
   onAddClosing: (monthKey: string, entry: Omit<ClosingEntry, 'id' | 'timestamp'>) => void;
   onCycleClosingStatus: (monthKey: string, id: string) => void;
   onDeleteClosing: (monthKey: string, id: string) => void;
@@ -60,9 +72,11 @@ export function MoneySection({
   soundEnabled,
   onToggleApproach,
   onQuickAddApproaches,
+  onResetApproaches,
   onAddPresentation,
   onRemoveLastPresentation,
   onDeletePresentation,
+  onResetContacts,
   onAddClosing,
   onCycleClosingStatus,
   onDeleteClosing,
@@ -81,6 +95,8 @@ export function MoneySection({
   const [draftEur, setDraftEur] = useState(String(exchangeRates.EUR));
 
   const [presentationNote, setPresentationNote] = useState('');
+  const [approachCyclesExpanded, setApproachCyclesExpanded] = useState(false);
+  const [cyclesExpanded, setCyclesExpanded] = useState(false);
 
   const [client, setClient] = useState('');
   const [service, setService] = useState('');
@@ -433,6 +449,19 @@ export function MoneySection({
               <Plus className="h-4 w-4" aria-hidden="true" />
               <span>+5</span>
             </button>
+            <button
+              type="button"
+              disabled={stats.approachCount <= 0}
+              onClick={() => {
+                onResetApproaches(selectedMonthKey);
+                setApproachCyclesExpanded(true);
+              }}
+              title="Salva a contagem atual no Histórico de Ciclos e zera para uma nova rodada (XP e nível mantidos)"
+              className="glass-interactive min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-[#34D399]/35 px-3.5 text-xs font-semibold text-[#A3B3A9] hover:text-[#00FF88] hover:border-[#00FF88]/60 hover:shadow-[0_0_16px_rgba(0,255,136,0.22)] disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap transition-all"
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Resetar Abordagens</span>
+            </button>
           </div>
         </div>
 
@@ -476,15 +505,74 @@ export function MoneySection({
               );
             })}
           </div>
+
+          {/* Collapsible Approach Cycle History */}
+          <div className="mt-5 border-t border-[#34D399]/18 pt-4">
+            <button
+              type="button"
+              onClick={() => setApproachCyclesExpanded((prev) => !prev)}
+              aria-expanded={approachCyclesExpanded}
+              className="w-full flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-[#F4F7F4] bg-[#0a1410]/55 border border-[#34D399]/20 hover:border-[#00FF88]/45 transition-colors"
+            >
+              <span className="inline-flex items-center gap-2">
+                <History className="h-4 w-4 text-[#34D399]" aria-hidden="true" />
+                <span>Histórico de Ciclos</span>
+                <span className="font-mono-num text-[11px] font-medium text-[#A3B3A9]">
+                  ({(monthRecord.approachCycles ?? []).length})
+                </span>
+              </span>
+              {approachCyclesExpanded ? (
+                <ChevronUp className="h-4 w-4 text-[#A3B3A9]" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="h-4 w-4 text-[#A3B3A9]" aria-hidden="true" />
+              )}
+            </button>
+
+            {approachCyclesExpanded && (
+              <div className="mt-3 space-y-2 max-h-56 overflow-y-auto pr-0.5">
+                {(monthRecord.approachCycles ?? []).length > 0 ? (
+                  [...(monthRecord.approachCycles ?? [])].reverse().map((cycle) => {
+                    const [yyyy, mm, dd] = cycle.date.split('-');
+                    const displayDate = dd && mm && yyyy ? `${dd}/${mm}/${yyyy}` : cycle.date;
+                    const hitFull = cycle.completedCount >= cycle.goal;
+                    return (
+                      <div
+                        key={cycle.id}
+                        className={`glass-subtile rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${
+                          hitFull ? 'border-[#FACC15]/45' : 'border-[#34D399]/18'
+                        }`}
+                      >
+                        <span
+                          className={`font-semibold ${
+                            hitFull ? 'text-[#FEF08A]' : 'text-[#F4F7F4]'
+                          }`}
+                        >
+                          {cycle.completedCount}/{cycle.goal} abordagens salvas no histórico
+                        </span>
+                        <span className="font-mono-num text-[11px] text-[#A3B3A9]">
+                          {displayDate} · {cycle.time}
+                        </span>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <p className="px-2 py-2 text-xs text-[#A3B3A9]">
+                    Nenhum ciclo salvo ainda. Ao clicar em &ldquo;Resetar Abordagens&rdquo;, a
+                    contagem atual fica salva aqui enquanto seu XP e nível permanecem intactos.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </section>
 
-      {/* Etapa 02 — PRESENTATIONS (50) */}
+      {/* Etapa 02 — PRESENTATIONS / CONTATOS (50) */}
       <section aria-labelledby="presentations-heading" className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
             <p className="text-xs font-mono-num text-[#34D399] font-semibold">
-              Etapa 02 · PRESENTATIONS · +{MONEY_XP_PRESENTATIONS} XP
+              Etapa 02 · CONTATOS &amp; PRESENTATIONS · +{MONEY_XP_PRESENTATIONS} XP
             </p>
             <h2
               id="presentations-heading"
@@ -493,9 +581,24 @@ export function MoneySection({
               50 apresentações comerciais
             </h2>
           </div>
-          <span className="font-mono-num text-xs text-[#A3B3A9]">
-            Faltam {Math.max(0, MONEY_PRESENTATIONS_GOAL - stats.presentationCount)} apresentações
-          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-mono-num text-xs text-[#A3B3A9]">
+              Faltam {Math.max(0, MONEY_PRESENTATIONS_GOAL - stats.presentationCount)} contatos
+            </span>
+            <button
+              type="button"
+              disabled={stats.presentationCount <= 0}
+              onClick={() => {
+                onResetContacts(selectedMonthKey);
+                setCyclesExpanded(true);
+              }}
+              title="Salva a contagem atual no Histórico de Ciclos e zera para uma nova rodada (XP e nível mantidos)"
+              className="glass-interactive min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border border-[#34D399]/35 px-3 text-xs font-semibold text-[#A3B3A9] hover:text-[#00FF88] hover:border-[#00FF88]/60 hover:shadow-[0_0_16px_rgba(0,255,136,0.22)] disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap transition-all"
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Resetar Contatos</span>
+            </button>
+          </div>
         </div>
 
         <div className="glass-panel rounded-2xl p-5 sm:p-6 space-y-5">
@@ -580,6 +683,65 @@ export function MoneySection({
               ))}
             </div>
           )}
+
+          {/* Collapsible Cycle History */}
+          <div className="border-t border-[#34D399]/18 pt-4">
+            <button
+              type="button"
+              onClick={() => setCyclesExpanded((prev) => !prev)}
+              aria-expanded={cyclesExpanded}
+              className="w-full flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-[#F4F7F4] bg-[#0a1410]/55 border border-[#34D399]/20 hover:border-[#00FF88]/45 transition-colors"
+            >
+              <span className="inline-flex items-center gap-2">
+                <History className="h-4 w-4 text-[#34D399]" aria-hidden="true" />
+                <span>Histórico de Ciclos</span>
+                <span className="font-mono-num text-[11px] font-medium text-[#A3B3A9]">
+                  ({(monthRecord.contactCycles ?? []).length})
+                </span>
+              </span>
+              {cyclesExpanded ? (
+                <ChevronUp className="h-4 w-4 text-[#A3B3A9]" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="h-4 w-4 text-[#A3B3A9]" aria-hidden="true" />
+              )}
+            </button>
+
+            {cyclesExpanded && (
+              <div className="mt-3 space-y-2 max-h-56 overflow-y-auto pr-0.5">
+                {(monthRecord.contactCycles ?? []).length > 0 ? (
+                  [...(monthRecord.contactCycles ?? [])].reverse().map((cycle) => {
+                    const [yyyy, mm, dd] = cycle.date.split('-');
+                    const displayDate = dd && mm && yyyy ? `${dd}/${mm}/${yyyy}` : cycle.date;
+                    const hitFull = cycle.completedCount >= cycle.goal;
+                    return (
+                      <div
+                        key={cycle.id}
+                        className={`glass-subtile rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${
+                          hitFull ? 'border-[#FACC15]/45' : 'border-[#34D399]/18'
+                        }`}
+                      >
+                        <span
+                          className={`font-semibold ${
+                            hitFull ? 'text-[#FEF08A]' : 'text-[#F4F7F4]'
+                          }`}
+                        >
+                          {cycle.completedCount}/{cycle.goal} contatos salvos no histórico
+                        </span>
+                        <span className="font-mono-num text-[11px] text-[#A3B3A9]">
+                          {displayDate} · {cycle.time}
+                        </span>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <p className="px-2 py-2 text-xs text-[#A3B3A9]">
+                    Nenhum ciclo salvo ainda. Ao clicar em &ldquo;Resetar Contatos&rdquo;, o registro
+                    atual fica salvo aqui enquanto seu XP e nível permanecem intactos.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </section>
 

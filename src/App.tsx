@@ -28,18 +28,22 @@ import { SplashScreen } from './components/SplashScreen';
 import { SquatsSection } from './components/SquatsSection';
 import { VideosSection } from './components/VideosSection';
 import {
+  type MeditationAudioMode,
   playClickSound,
-  playGoalPopSound,
+  playDynamicPopSound,
   playHoverSound,
   playLevelUpSound,
   playMeditationCompleteSound,
   playMissionCompleteSound,
-  playRepSound,
+  playPartialGoalSound,
+  playSaveResetSound,
   playSquatBlockCompleteSound,
   playSquatDailyCompleteSound,
   playSquatStepSound,
+  playTabWhooshSound,
   playTripleVideoCompleteSound,
   playWaterSound,
+  playXpGainSparkleSound,
   playXpSound,
   unlockAudio,
 } from './lib/audio';
@@ -175,6 +179,7 @@ export default function App() {
     popupIdRef.current += 1;
     const id = popupIdRef.current;
     setXpPopups((prev) => [...prev.slice(-3), { id, amount }]);
+    playXpGainSparkleSound(stateRef.current.soundEnabled);
     window.setTimeout(() => {
       setXpPopups((prev) => prev.filter((p) => p.id !== id));
     }, 1200);
@@ -245,10 +250,14 @@ export default function App() {
 
   const handleNavigate = useCallback((tab: AppTab) => {
     unlockAudio();
-    playClickSound(stateRef.current.soundEnabled);
+    if (tab !== activeTab) {
+      playTabWhooshSound(stateRef.current.soundEnabled);
+    } else {
+      playClickSound(stateRef.current.soundEnabled);
+    }
     setActiveTab(tab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  }, [activeTab]);
 
   // ---------- SOUND ----------
   const handleToggleSound = useCallback(() => {
@@ -332,10 +341,9 @@ export default function App() {
     } else if (leveledUp) {
       playLevelUpSound(prev.soundEnabled);
       setLevelUpModalLevel(nextLevel);
-    } else if (actualAdded >= 5) {
-      playXpSound(prev.soundEnabled);
     } else {
-      playRepSound(prev.soundEnabled);
+      const nextCount = exercise === 'pushups' ? nextPushups : nextPullups;
+      playDynamicPopSound(prev.soundEnabled, nextCount / EXERCISE_GOAL);
     }
   }, [showXpPopup]);
 
@@ -483,8 +491,10 @@ export default function App() {
         }),
         {
           playSound: (enabled) => {
-            if (allThreeDone) playMissionCompleteSound(enabled);
-            else playMeditationCompleteSound(enabled);
+            playMeditationCompleteSound(enabled);
+            if (allThreeDone) {
+              window.setTimeout(() => playMissionCompleteSound(enabled), 420);
+            }
           },
           toastOnBonus: allThreeDone
             ? { title: 'MINDSET completo!', subtitle: '+30 XP sessão · +30 XP bônus diário' }
@@ -513,6 +523,23 @@ export default function App() {
           },
         },
       };
+      stateRef.current = nextState;
+      return nextState;
+    });
+  }, []);
+
+  const handleChangeMeditationAudioMode = useCallback((mode: MeditationAudioMode) => {
+    setState((prev) => {
+      const nextState: EvolutionState = { ...prev, meditationAudioMode: mode };
+      stateRef.current = nextState;
+      return nextState;
+    });
+  }, []);
+
+  const handleChangeMeditationVolume = useCallback((volume: number) => {
+    const clamped = Math.max(0, Math.min(1, volume));
+    setState((prev) => {
+      const nextState: EvolutionState = { ...prev, meditationVolume: clamped };
       stateRef.current = nextState;
       return nextState;
     });
@@ -558,8 +585,8 @@ export default function App() {
         {
           playSound: (enabled) => {
             if (justCompletedGoal) playMissionCompleteSound(enabled);
-            else if (gainedBottle) playXpSound(enabled);
-            else playWaterSound(enabled);
+            else if (gainedBottle) playPartialGoalSound(enabled);
+            else playWaterSound(enabled, day.goalMl > 0 ? nextVolume / day.goalMl : 0);
           },
           toastOnBonus: justCompletedGoal
             ? { title: 'Meta de hidratação concluída!', subtitle: '+20 XP bônus diário' }
@@ -658,8 +685,9 @@ export default function App() {
         {
           playSound: (enabled) => {
             if (justHitGoal) playMissionCompleteSound(enabled);
-            else if (!isChecked) playRepSound(enabled);
-            else playClickSound(enabled);
+            else if (!isChecked) {
+              playDynamicPopSound(enabled, nextApproaches.length / MONEY_APPROACHES_GOAL);
+            } else playClickSound(enabled);
           },
           toastOnBonus: justHitGoal
             ? { title: '100 abordagens concluídas!', subtitle: '+50 XP adicionados' }
@@ -710,8 +738,7 @@ export default function App() {
         {
           playSound: (enabled) => {
             if (justHitGoal) playMissionCompleteSound(enabled);
-            else if (amount >= 5) playXpSound(enabled);
-            else playRepSound(enabled);
+            else playDynamicPopSound(enabled, nextApproaches.length / MONEY_APPROACHES_GOAL);
           },
           toastOnBonus: justHitGoal
             ? { title: '100 abordagens concluídas!', subtitle: '+50 XP adicionados' }
@@ -759,7 +786,7 @@ export default function App() {
         {
           playSound: (enabled) => {
             if (justHitGoal) playMissionCompleteSound(enabled);
-            else playRepSound(enabled);
+            else playDynamicPopSound(enabled, nextPresentations.length / MONEY_PRESENTATIONS_GOAL);
           },
           toastOnBonus: justHitGoal
             ? { title: '50 apresentações concluídas!', subtitle: '+50 XP adicionados' }
@@ -809,6 +836,93 @@ export default function App() {
       return nextState;
     });
   }, []);
+
+  const handleResetApproaches = useCallback(
+    (monthKey: string) => {
+      unlockAudio();
+      const prev = stateRef.current;
+      const month = prev.moneyMonths[monthKey] ?? createEmptyMoneyMonth(monthKey);
+      const countBeforeReset = month.approaches.length;
+      if (countBeforeReset <= 0) return;
+
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const newCycle = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        date: getTodayKey(now),
+        time: timeStr,
+        completedCount: countBeforeReset,
+        goal: MONEY_APPROACHES_GOAL,
+        timestamp: now.getTime(),
+      };
+
+      const nextState: EvolutionState = {
+        ...prev,
+        moneyMonths: {
+          ...prev.moneyMonths,
+          [monthKey]: {
+            ...month,
+            // Zero only current 0/100 counter; preserve xpAwarded so XP and Level stay intact
+            approaches: [],
+            approachLogs: [],
+            approachCycles: [...(month.approachCycles ?? []), newCycle],
+          },
+        },
+      };
+
+      stateRef.current = nextState;
+      setState(nextState);
+      playSaveResetSound(prev.soundEnabled);
+      showToast(
+        'Ciclo salvo no histórico e zerado para nova rodada!',
+        `${countBeforeReset}/${MONEY_APPROACHES_GOAL} abordagens arquivadas · XP mantido`
+      );
+    },
+    [showToast]
+  );
+
+  const handleResetContacts = useCallback(
+    (monthKey: string) => {
+      unlockAudio();
+      const prev = stateRef.current;
+      const month = prev.moneyMonths[monthKey] ?? createEmptyMoneyMonth(monthKey);
+      const countBeforeReset = month.presentations.length;
+      if (countBeforeReset <= 0) return;
+
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const newCycle = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        date: getTodayKey(now),
+        time: timeStr,
+        completedCount: countBeforeReset,
+        goal: MONEY_PRESENTATIONS_GOAL,
+        timestamp: now.getTime(),
+      };
+
+      const nextState: EvolutionState = {
+        ...prev,
+        moneyMonths: {
+          ...prev.moneyMonths,
+          [monthKey]: {
+            ...month,
+            // Zero only current 0/50 counter; preserve xpAwarded so XP and Level stay intact
+            presentations: [],
+            contactCycles: [...(month.contactCycles ?? []), newCycle],
+          },
+        },
+      };
+
+      stateRef.current = nextState;
+      setState(nextState);
+      playSaveResetSound(prev.soundEnabled);
+      showToast(
+        'Ciclo salvo no histórico e zerado para nova rodada!',
+        `${countBeforeReset}/${MONEY_PRESENTATIONS_GOAL} contatos arquivados · XP mantido`
+      );
+    },
+    [showToast]
+  );
 
   const handleAddClosing = useCallback(
     (monthKey: string, entry: Omit<ClosingEntry, 'id' | 'timestamp'>) => {
@@ -954,7 +1068,7 @@ export default function App() {
         {
           playSound: (enabled) => {
             if (justHitTriple) playTripleVideoCompleteSound(enabled);
-            else if (willComplete) playGoalPopSound(enabled);
+            else if (willComplete) playPartialGoalSound(enabled);
             else playClickSound(enabled);
           },
           toastOnBonus: justHitTriple
@@ -1476,7 +1590,11 @@ export default function App() {
           <MindsetSection
             mindsetHistory={state.mindsetHistory}
             soundEnabled={state.soundEnabled}
+            audioMode={state.meditationAudioMode ?? 'tictac'}
+            audioVolume={state.meditationVolume ?? 0.65}
             totalMindsetXp={xp.mindset}
+            onChangeAudioMode={handleChangeMeditationAudioMode}
+            onChangeAudioVolume={handleChangeMeditationVolume}
             onUpdateSessionElapsed={handleUpdateSessionElapsed}
             onCompleteSession={handleCompleteSession}
             onResetSessionTimer={handleResetSessionTimer}
@@ -1503,9 +1621,11 @@ export default function App() {
             soundEnabled={state.soundEnabled}
             onToggleApproach={handleToggleApproach}
             onQuickAddApproaches={handleQuickAddApproaches}
+            onResetApproaches={handleResetApproaches}
             onAddPresentation={handleAddPresentation}
             onRemoveLastPresentation={handleRemoveLastPresentation}
             onDeletePresentation={handleDeletePresentation}
+            onResetContacts={handleResetContacts}
             onAddClosing={handleAddClosing}
             onCycleClosingStatus={handleCycleClosingStatus}
             onDeleteClosing={handleDeleteClosing}

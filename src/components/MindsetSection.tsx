@@ -1,6 +1,17 @@
-import { Check, Pause, Play, RotateCcw } from 'lucide-react';
+import { Check, Pause, Play, RotateCcw, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { playErrorSound, playMeditationStartSound } from '../lib/audio';
+import {
+  type MeditationAudioMode,
+  playClickSound,
+  playErrorSound,
+  playMeditationMilestone10Sound,
+  playMeditationMilestone20Sound,
+  playMeditationStartSound,
+  startMeditationAmbient,
+  stopMeditationAmbient,
+  unlockAudio,
+  updateMeditationAmbient,
+} from '../lib/audio';
 import {
   computeConsecutiveStreak,
   createEmptyMindsetDay,
@@ -21,18 +32,34 @@ import { PillarVideoBadge } from './PillarVideoBadge';
 interface MindsetSectionProps {
   mindsetHistory: Record<string, MindsetDayRecord>;
   soundEnabled: boolean;
+  audioMode: MeditationAudioMode;
+  audioVolume: number;
   totalMindsetXp: number;
+  onChangeAudioMode: (mode: MeditationAudioMode) => void;
+  onChangeAudioVolume: (volume: number) => void;
   onUpdateSessionElapsed: (dateKey: string, sessionId: MeditationSessionId, elapsedSeconds: number) => void;
   onCompleteSession: (dateKey: string, sessionId: MeditationSessionId, elapsedSeconds: number) => void;
   onResetSessionTimer: (dateKey: string, sessionId: MeditationSessionId) => void;
 }
 
 const WEEKDAY_SHORT = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+const MILESTONE_10_SECONDS = 10 * 60;
+const MILESTONE_20_SECONDS = 20 * 60;
+
+const AUDIO_MODES: { id: MeditationAudioMode; label: string; hint: string }[] = [
+  { id: 'tictac', label: 'Tic-Tac Zen', hint: 'Pulso rítmico + base grave suave' },
+  { id: 'ambient', label: 'Ambiente Profundo', hint: 'Pad harmônico contínuo e calmante' },
+  { id: 'alerts', label: 'Só Alertas', hint: 'Silêncio com sinos em 10, 20 e 30 min' },
+];
 
 export function MindsetSection({
   mindsetHistory,
   soundEnabled,
+  audioMode,
+  audioVolume,
   totalMindsetXp,
+  onChangeAudioMode,
+  onChangeAudioVolume,
   onUpdateSessionElapsed,
   onCompleteSession,
   onResetSessionTimer,
@@ -44,13 +71,53 @@ export function MindsetSection({
   const [activeSessionId, setActiveSessionId] = useState<MeditationSessionId | null>(null);
   const [liveElapsed, setLiveElapsed] = useState<number>(0);
   const [hintSessionId, setHintSessionId] = useState<MeditationSessionId | null>(null);
+  const [milestoneNotice, setMilestoneNotice] = useState<{
+    sessionId: MeditationSessionId;
+    text: string;
+    key: number;
+  } | null>(null);
+  const [pulseSessionId, setPulseSessionId] = useState<MeditationSessionId | null>(null);
+
   const startTimestampRef = useRef<number | null>(null);
   const baseElapsedRef = useRef<number>(0);
   const notifiedThresholdRef = useRef<boolean>(false);
+  const firedMilestonesRef = useRef<Record<string, { m10: boolean; m20: boolean }>>({});
+  const soundEnabledRef = useRef<boolean>(soundEnabled);
+  const noticeTimerRef = useRef<number | undefined>(undefined);
+  const pulseTimerRef = useRef<number | undefined>(undefined);
+
+  soundEnabledRef.current = soundEnabled;
 
   const persistActiveElapsed = (sessionId: MeditationSessionId, seconds: number) => {
     onUpdateSessionElapsed(todayKey, sessionId, Math.floor(seconds));
   };
+
+  const triggerMilestoneBanner = (sessionId: MeditationSessionId, text: string) => {
+    setMilestoneNotice({ sessionId, text, key: Date.now() });
+    setPulseSessionId(sessionId);
+    if (pulseTimerRef.current) window.clearTimeout(pulseTimerRef.current);
+    pulseTimerRef.current = window.setTimeout(() => {
+      setPulseSessionId((curr) => (curr === sessionId ? null : curr));
+    }, 2600);
+    if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = window.setTimeout(() => {
+      setMilestoneNotice((curr) => (curr?.sessionId === sessionId ? null : curr));
+    }, 8000);
+  };
+
+  // Stop ambient audio and clear timers on unmount (e.g., switching tabs)
+  useEffect(() => {
+    return () => {
+      stopMeditationAmbient(false);
+      if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
+      if (pulseTimerRef.current) window.clearTimeout(pulseTimerRef.current);
+    };
+  }, []);
+
+  // Keep Web Audio ambient loop in sync with timer running state, mode, volume, and global mute
+  useEffect(() => {
+    updateMeditationAmbient(audioMode, audioVolume, soundEnabled, Boolean(activeSessionId));
+  }, [audioMode, audioVolume, soundEnabled, activeSessionId]);
 
   useEffect(() => {
     if (!activeSessionId) return;
@@ -65,13 +132,39 @@ export function MindsetSection({
         persistActiveElapsed(activeSessionId, nextElapsed);
       }
 
+      const mKey = `${todayKey}:${activeSessionId}`;
+      const fired = firedMilestonesRef.current[mKey] ?? {
+        m10: baseElapsedRef.current >= MILESTONE_10_SECONDS,
+        m20: baseElapsedRef.current >= MILESTONE_20_SECONDS,
+      };
+      firedMilestonesRef.current[mKey] = fired;
+
+      if (!fired.m10 && nextElapsed >= MILESTONE_10_SECONDS && nextElapsed < MILESTONE_20_SECONDS) {
+        fired.m10 = true;
+        playMeditationMilestone10Sound(soundEnabledRef.current);
+        triggerMilestoneBanner(activeSessionId, '10 minutos concluídos — mantenha o foco');
+      }
+
+      if (
+        !fired.m20 &&
+        nextElapsed >= MILESTONE_20_SECONDS &&
+        nextElapsed < MINDSET_SESSION_MIN_SECONDS
+      ) {
+        fired.m10 = true;
+        fired.m20 = true;
+        playMeditationMilestone20Sound(soundEnabledRef.current);
+        triggerMilestoneBanner(activeSessionId, '20 minutos concluídos — reta final');
+      }
+
       if (
         nextElapsed >= MINDSET_SESSION_MIN_SECONDS &&
         !notifiedThresholdRef.current &&
         !todayRecord.sessions[activeSessionId].completed
       ) {
         notifiedThresholdRef.current = true;
+        stopMeditationAmbient(false);
         onCompleteSession(todayKey, activeSessionId, nextElapsed);
+        triggerMilestoneBanner(activeSessionId, '30 minutos concluídos — mente em equilíbrio');
         startTimestampRef.current = null;
         setActiveSessionId(null);
       }
@@ -84,12 +177,21 @@ export function MindsetSection({
   }, [activeSessionId, todayKey]);
 
   const handleStartOrContinue = (sessionId: MeditationSessionId) => {
+    unlockAudio();
     if (activeSessionId && activeSessionId !== sessionId && startTimestampRef.current !== null) {
       const delta = Math.floor((Date.now() - startTimestampRef.current) / 1000);
       persistActiveElapsed(activeSessionId, baseElapsedRef.current + delta);
     }
 
     const storedElapsed = todayRecord.sessions[sessionId].elapsedSeconds;
+    const mKey = `${todayKey}:${sessionId}`;
+    if (!firedMilestonesRef.current[mKey]) {
+      firedMilestonesRef.current[mKey] = {
+        m10: storedElapsed >= MILESTONE_10_SECONDS,
+        m20: storedElapsed >= MILESTONE_20_SECONDS,
+      };
+    }
+
     baseElapsedRef.current = storedElapsed;
     startTimestampRef.current = Date.now();
     notifiedThresholdRef.current = todayRecord.sessions[sessionId].completed;
@@ -97,6 +199,7 @@ export function MindsetSection({
     setHintSessionId(null);
     setActiveSessionId(sessionId);
     playMeditationStartSound(soundEnabled);
+    startMeditationAmbient(audioMode, audioVolume, soundEnabled);
   };
 
   const handlePause = (sessionId: MeditationSessionId) => {
@@ -109,6 +212,8 @@ export function MindsetSection({
     }
     startTimestampRef.current = null;
     setActiveSessionId(null);
+    stopMeditationAmbient(false);
+    playClickSound(soundEnabled);
   };
 
   const handleFinalize = (sessionId: MeditationSessionId) => {
@@ -130,6 +235,7 @@ export function MindsetSection({
     if (isRunningThis) {
       startTimestampRef.current = null;
       setActiveSessionId(null);
+      stopMeditationAmbient(false);
     }
     onCompleteSession(todayKey, sessionId, currentSeconds);
   };
@@ -139,8 +245,11 @@ export function MindsetSection({
       startTimestampRef.current = null;
       setActiveSessionId(null);
       setLiveElapsed(0);
+      stopMeditationAmbient(false);
     }
+    delete firedMilestonesRef.current[`${todayKey}:${sessionId}`];
     setHintSessionId(null);
+    setMilestoneNotice((curr) => (curr?.sessionId === sessionId ? null : curr));
     onResetSessionTimer(todayKey, sessionId);
   };
 
@@ -227,6 +336,70 @@ export function MindsetSection({
             />
           </div>
         </div>
+
+        {/* Independent Meditation Audio Selector & Volume Control */}
+        <div className="glass-panel mt-4 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-2 min-w-0">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-semibold text-[#F4F7F4]">Trilha sonora da meditação</span>
+              <span aria-hidden="true" className="text-[#34D399]/40">
+                ·
+              </span>
+              <span className="text-[#A3B3A9]">
+                {AUDIO_MODES.find((m) => m.id === audioMode)?.hint}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {AUDIO_MODES.map((m) => {
+                const selected = audioMode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      unlockAudio();
+                      playClickSound(soundEnabled);
+                      onChangeAudioMode(m.id);
+                    }}
+                    aria-pressed={selected}
+                    className={`min-h-[38px] rounded-xl px-3.5 text-xs font-semibold transition-all whitespace-nowrap ${
+                      selected
+                        ? 'btn-glow-primary'
+                        : 'glass-interactive border border-[#34D399]/25 text-[#A3B3A9] hover:text-[#F4F7F4]'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0 lg:min-w-[240px]">
+            {soundEnabled && audioVolume > 0 && audioMode !== 'alerts' ? (
+              <Volume2 className="h-4 w-4 text-[#00FF88] shrink-0" aria-hidden="true" />
+            ) : (
+              <VolumeX className="h-4 w-4 text-[#A3B3A9] shrink-0" aria-hidden="true" />
+            )}
+            <label htmlFor="meditation-volume" className="sr-only">
+              Volume do som de fundo da meditação
+            </label>
+            <input
+              id="meditation-volume"
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={Math.round(audioVolume * 100)}
+              onChange={(e) => onChangeAudioVolume(Number(e.target.value) / 100)}
+              disabled={audioMode === 'alerts'}
+              className="flex-1 h-2 rounded-full accent-[#00FF88] cursor-pointer disabled:opacity-40"
+            />
+            <span className="font-mono-num text-xs font-semibold text-[#F4F7F4] w-9 text-right">
+              {audioMode === 'alerts' ? 'OFF' : `${Math.round(audioVolume * 100)}%`}
+            </span>
+          </div>
+        </div>
       </section>
 
       {/* Three Meditation Cards */}
@@ -260,11 +433,19 @@ export function MindsetSection({
             const circumference = 2 * Math.PI * radius;
             const dashOffset = circumference * (1 - progress / 100);
 
+            const isPulsing = pulseSessionId === meta.id;
+            const activeNotice =
+              milestoneNotice && milestoneNotice.sessionId === meta.id ? milestoneNotice : null;
+
             return (
               <article
                 key={meta.id}
-                className={`flex flex-col justify-between rounded-2xl p-5 sm:p-6 transition-all duration-200 ${
-                  isCompleted || isRunning ? 'glass-panel-strong' : 'glass-panel'
+                className={`flex flex-col justify-between rounded-2xl p-5 sm:p-6 transition-all duration-300 ${
+                  isPulsing
+                    ? 'glass-panel-strong border-[#00FF88] shadow-[0_0_40px_rgba(0,255,136,0.48),inset_0_0_24px_rgba(0,255,136,0.16)] scale-[1.01]'
+                    : isCompleted || isRunning
+                      ? 'glass-panel-strong'
+                      : 'glass-panel'
                 }`}
               >
                 <div>
@@ -341,6 +522,16 @@ export function MindsetSection({
                         </span>
                       </div>
                     </div>
+
+                    {activeNotice && (
+                      <p
+                        key={activeNotice.key}
+                        className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-[#00FF88]/45 bg-[#00FF88]/12 px-3 py-1.5 text-center text-xs font-semibold text-[#A7F3D0] animate-evo-fade-up"
+                      >
+                        <Sparkles className="h-3.5 w-3.5 text-[#00FF88] shrink-0" aria-hidden="true" />
+                        <span>{activeNotice.text}</span>
+                      </p>
+                    )}
 
                     {hintSessionId === meta.id && !isCompleted && (
                       <p className="mt-3 text-center text-xs text-[#F4F7F4]/90">

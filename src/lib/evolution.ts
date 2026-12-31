@@ -405,6 +405,15 @@ export interface MoneyMonthXpFlags {
   revenueGoal: boolean;
 }
 
+export interface ContactCycleEntry {
+  id: string;
+  date: string; // YYYY-MM-DD
+  time: string; // HH:MM
+  completedCount: number;
+  goal: number;
+  timestamp: number;
+}
+
 export interface MoneyMonthRecord {
   monthKey: string;
   goalBrl: number;
@@ -412,6 +421,8 @@ export interface MoneyMonthRecord {
   approachLogs: ApproachLogEntry[];
   presentations: PresentationLogEntry[];
   closings: ClosingEntry[];
+  approachCycles?: ContactCycleEntry[];
+  contactCycles?: ContactCycleEntry[];
   xpAwarded: MoneyMonthXpFlags;
 }
 
@@ -441,6 +452,8 @@ export interface EvolutionState {
 
   // Pillar 02 — Mindset
   mindsetHistory: Record<string, MindsetDayRecord>;
+  meditationAudioMode?: 'tictac' | 'ambient' | 'alerts';
+  meditationVolume?: number;
 
   // Pillar 03 — Hydration
   hydrationBottleMl: number;
@@ -547,6 +560,8 @@ export function createEmptyMoneyMonth(monthKey: string): MoneyMonthRecord {
     approachLogs: [],
     presentations: [],
     closings: [],
+    approachCycles: [],
+    contactCycles: [],
     xpAwarded: {
       approaches: false,
       presentations: false,
@@ -573,6 +588,8 @@ export const DEFAULT_STATE: EvolutionState = {
   sessionSets: [],
   physicalHistory: {},
   mindsetHistory: {},
+  meditationAudioMode: 'tictac',
+  meditationVolume: 0.65,
   hydrationBottleMl: HYDRATION_DEFAULT_BOTTLE_ML,
   hydrationBottleCount: HYDRATION_DEFAULT_BOTTLE_COUNT,
   hydrationHistory: {},
@@ -1040,6 +1057,16 @@ function normalizeState(parsed: Partial<EvolutionState>): EvolutionState {
       parsed.mindsetHistory && typeof parsed.mindsetHistory === 'object'
         ? parsed.mindsetHistory
         : {},
+    meditationAudioMode:
+      parsed.meditationAudioMode === 'tictac' ||
+      parsed.meditationAudioMode === 'ambient' ||
+      parsed.meditationAudioMode === 'alerts'
+        ? parsed.meditationAudioMode
+        : 'tictac',
+    meditationVolume:
+      typeof parsed.meditationVolume === 'number' && Number.isFinite(parsed.meditationVolume)
+        ? Math.max(0, Math.min(1, parsed.meditationVolume))
+        : 0.65,
     hydrationBottleMl: bottleMl,
     hydrationBottleCount: bottleCount,
     hydrationHistory:
