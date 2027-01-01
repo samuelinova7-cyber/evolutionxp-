@@ -1,5 +1,6 @@
 import {
   ArrowUpRight,
+  BookOpen,
   Brain,
   Clapperboard,
   Clock,
@@ -16,9 +17,11 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ExerciseCard } from './components/ExerciseCard';
 import { HydrationSection } from './components/HydrationSection';
+import { IntroVideoModal } from './components/IntroVideoModal';
 import { LevelUpModal } from './components/LevelUpModal';
 import { MetaphysicsMilestoneModal } from './components/MetaphysicsMilestoneModal';
 import { MetaphysicsSection } from './components/MetaphysicsSection';
+import { MindSetSection } from './components/CaibalionMindSetSection';
 import { MindsetSection } from './components/MindsetSection';
 import { MissionCompleteModal } from './components/MissionCompleteModal';
 import { MoneySection } from './components/MoneySection';
@@ -60,6 +63,7 @@ import {
   computeTotalXp,
   computeXpBreakdown,
   createDefaultMetaphysicsState,
+  createDefaultMindSetStudyState,
   createEmptyHydrationDay,
   createEmptyMindsetDay,
   createEmptyMoneyMonth,
@@ -77,6 +81,7 @@ import {
   getSquatDayStats,
   getTimeUntilMidnight,
   getTodayKey,
+  type HermeticPracticeStepId,
   type LevelInfo,
   loadEvolutionState,
   type MeditationSessionId,
@@ -85,6 +90,9 @@ import {
   METAPHYSICS_PRIMARY_GOAL,
   METAPHYSICS_XP_PER_DAY,
   MINDSET_SESSION_MIN_SECONDS,
+  MINDSET_STUDY_COMPLETE_BONUS_XP,
+  MINDSET_STUDY_STEP_XP,
+  MINDSET_STUDY_TOTAL_STEPS,
   MISSION_COMPLETION_BONUS_XP,
   MONEY_APPROACHES_GOAL,
   MONEY_CLOSINGS_GOAL,
@@ -106,7 +114,8 @@ import {
 const NAV_ITEMS: { id: AppTab; label: string; shortLabel: string }[] = [
   { id: 'overview', label: 'Visão geral', shortLabel: 'Geral' },
   { id: 'physical', label: 'Physical', shortLabel: 'Físico' },
-  { id: 'mindset', label: 'Mindset', shortLabel: 'Mente' },
+  { id: 'mindset', label: 'Mindfullness', shortLabel: 'Mind.' },
+  { id: 'mindset_study', label: 'Mind Set', shortLabel: 'M.Set' },
   { id: 'hydration', label: 'Hydration', shortLabel: 'Água' },
   { id: 'money', label: 'Money', shortLabel: 'Money' },
   { id: 'videos', label: 'Vídeos Diários', shortLabel: 'Vídeos' },
@@ -117,6 +126,7 @@ export default function App() {
   const [state, setState] = useState<EvolutionState>(() => loadEvolutionState());
   const [activeTab, setActiveTab] = useState<AppTab>('overview');
   const [showSplash, setShowSplash] = useState(true);
+  const [showIntroVideo, setShowIntroVideo] = useState(false);
   const [missionModalOpen, setMissionModalOpen] = useState(false);
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [leveledUpInfo, setLeveledUpInfo] = useState<LevelInfo | null>(null);
@@ -264,7 +274,7 @@ export default function App() {
 
   const handleNavigate = useCallback((tab: AppTab) => {
     unlockAudio();
-    if (tab === 'metaphysics' && tab !== activeTab) {
+    if ((tab === 'metaphysics' || tab === 'mindset_study') && tab !== activeTab) {
       playMetaphysicsEnterSound(stateRef.current.soundEnabled);
     } else if (tab !== activeTab) {
       playTabWhooshSound(stateRef.current.soundEnabled);
@@ -513,7 +523,7 @@ export default function App() {
             }
           },
           toastOnBonus: allThreeDone
-            ? { title: 'MINDSET completo!', subtitle: '+30 XP sessão · +30 XP bônus diário' }
+            ? { title: 'MINDFULLNESS completo!', subtitle: '+30 XP sessão · +30 XP bônus diário' }
             : { title: 'Sessão concluída', subtitle: '+30 XP adicionados ao seu nível geral' },
         }
       );
@@ -1329,6 +1339,87 @@ export default function App() {
     );
   }, [showToast]);
 
+  // ---------- PILLAR 07: MIND SET (O Caibalion — 0/8 prática) ----------
+  const handleToggleMindSetStep = useCallback(
+    (stepId: HermeticPracticeStepId) => {
+      unlockAudio();
+      const prev = stateRef.current;
+      const study = prev.mindSetStudy ?? createDefaultMindSetStudyState();
+      const alreadyDone = study.completedSteps.includes(stepId);
+      const nextSteps = alreadyDone
+        ? study.completedSteps.filter((id) => id !== stepId)
+        : [...study.completedSteps, stepId];
+      const justCompletedAll =
+        !alreadyDone && nextSteps.length >= MINDSET_STUDY_TOTAL_STEPS;
+
+      applyStateUpdate(
+        (current) => ({
+          ...current,
+          mindSetStudy: {
+            ...(current.mindSetStudy ?? createDefaultMindSetStudyState()),
+            completedSteps: nextSteps,
+          },
+        }),
+        {
+          playSound: (enabled) => {
+            if (justCompletedAll) playMissionCompleteSound(enabled);
+            else if (!alreadyDone) {
+              playDynamicPopSound(enabled, nextSteps.length / MINDSET_STUDY_TOTAL_STEPS);
+            } else playClickSound(enabled);
+          },
+          toastOnBonus: justCompletedAll
+            ? {
+                title: 'Meditação dos sete princípios concluída!',
+                subtitle: `+${MINDSET_STUDY_STEP_XP} XP etapa · +${MINDSET_STUDY_COMPLETE_BONUS_XP} XP bônus`,
+              }
+            : undefined,
+        }
+      );
+    },
+    [applyStateUpdate]
+  );
+
+  const handleResetMindSetPractice = useCallback(() => {
+    unlockAudio();
+    const prev = stateRef.current;
+    const study = prev.mindSetStudy ?? createDefaultMindSetStudyState();
+    if (study.completedSteps.length === 0) return;
+
+    const finishedFull = study.completedSteps.length >= MINDSET_STUDY_TOTAL_STEPS;
+    const nextState: EvolutionState = {
+      ...prev,
+      mindSetStudy: {
+        ...study,
+        completedSteps: [],
+        // Only increment full banked practices when 8/8 was completed; preserve earned XP
+        completedPractices: finishedFull
+          ? study.completedPractices + 1
+          : study.completedPractices,
+      },
+    };
+    stateRef.current = nextState;
+    setState(nextState);
+    playSaveResetSound(prev.soundEnabled);
+    showToast(
+      finishedFull ? 'Prática concluída e reiniciada!' : 'Prática reiniciada!',
+      finishedFull ? 'XP mantido · Nova rodada liberada' : 'Pronto para começar do 0/8'
+    );
+  }, [showToast]);
+
+  const handleUpdateMindSetReflection = useCallback((text: string) => {
+    setState((prev) => {
+      const nextState: EvolutionState = {
+        ...prev,
+        mindSetStudy: {
+          ...(prev.mindSetStudy ?? createDefaultMindSetStudyState()),
+          dailyReflection: text,
+        },
+      };
+      stateRef.current = nextState;
+      return nextState;
+    });
+  }, []);
+
   // Derived shared XP & physical stats
   const xp = computeXpBreakdown(state);
   const levelProgress = getLevelForXp(xp.total);
@@ -1341,11 +1432,22 @@ export default function App() {
 
   return (
     <div className="min-h-dvh bg-[#050706] text-[#F4F7F4] relative overflow-x-clip">
-      {/* Splash Screen (Deep Black #050505 + Neon Red #FF2929) */}
+      {/* Splash Screen (Neon Green + Neon Red CTA) */}
       {showSplash && (
         <SplashScreen
           soundEnabled={state.soundEnabled}
-          onComplete={() => setShowSplash(false)}
+          onComplete={() => {
+            setShowSplash(false);
+            setShowIntroVideo(true);
+          }}
+        />
+      )}
+
+      {/* Intro Art Video displayed AFTER SplashScreen, BEFORE entering the app */}
+      {showIntroVideo && (
+        <IntroVideoModal
+          soundEnabled={state.soundEnabled}
+          onComplete={() => setShowIntroVideo(false)}
         />
       )}
 
@@ -1389,7 +1491,7 @@ export default function App() {
 
           <nav
             aria-label="Navegação principal"
-            className="hidden md:flex items-center gap-3.5 lg:gap-5 text-[13px] font-medium"
+            className="hidden md:flex items-center gap-2.5 lg:gap-4 text-[12px] lg:text-[13px] font-medium"
           >
             {NAV_ITEMS.map((item) => {
               const isActive = activeTab === item.id;
@@ -1747,6 +1849,17 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'mindset_study' && (
+          <MindSetSection
+            study={state.mindSetStudy ?? createDefaultMindSetStudyState()}
+            totalMindSetXp={xp.mindSetStudy}
+            soundEnabled={state.soundEnabled}
+            onToggleStep={handleToggleMindSetStep}
+            onResetPractice={handleResetMindSetPractice}
+            onUpdateReflection={handleUpdateMindSetReflection}
+          />
+        )}
+
         {activeTab === 'metaphysics' && (
           <MetaphysicsSection
             metaphysics={state.metaphysics ?? createDefaultMetaphysicsState()}
@@ -1785,7 +1898,7 @@ export default function App() {
         aria-label="Navegação móvel"
         className="glass-nav-bottom md:hidden fixed bottom-0 left-0 right-0 z-30"
       >
-        <div className="grid grid-cols-7 h-16">
+        <div className="grid grid-cols-8 h-16">
           {NAV_ITEMS.map((item) => {
             const isActive = activeTab === item.id;
             const Icon =
@@ -1795,13 +1908,15 @@ export default function App() {
                   ? Dumbbell
                   : item.id === 'mindset'
                     ? Brain
-                    : item.id === 'hydration'
-                      ? Droplets
-                      : item.id === 'videos'
-                        ? Clapperboard
-                        : item.id === 'metaphysics'
-                          ? Sparkles
-                          : TrendingUp;
+                    : item.id === 'mindset_study'
+                      ? BookOpen
+                      : item.id === 'hydration'
+                        ? Droplets
+                        : item.id === 'videos'
+                          ? Clapperboard
+                          : item.id === 'metaphysics'
+                            ? Sparkles
+                            : TrendingUp;
             return (
               <button
                 key={item.id}

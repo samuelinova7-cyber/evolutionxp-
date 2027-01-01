@@ -22,6 +22,7 @@ import {
   getVideoDayStats,
   LEVELS,
   METAPHYSICS_PRIMARY_GOAL,
+  MINDSET_STUDY_TOTAL_STEPS,
   MONEY_MONTHLY_GOAL_BRL,
   PILLAR_VIDEOS,
   SQUAT_TOTAL_GOAL,
@@ -110,7 +111,7 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
     {
       id: 'mindset',
       code: '02',
-      name: 'MINDSET',
+      name: 'MINDFULLNESS',
       summary: 'Meditação diária · 3 sessões × 30 min',
       percent: mindsetStats.percent,
       metric: `${mindsetStats.completedSessions} / 3 sessões`,
@@ -157,16 +158,29 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
       xpValue: xp.metaphysics,
       videoSrc: PILLAR_VIDEOS.metaphysicsAura,
     },
+    {
+      id: 'mindset_study',
+      code: '07',
+      name: 'MIND SET',
+      summary: 'O Caibalion · 7 princípios herméticos',
+      percent: Math.round(
+        ((state.mindSetStudy?.completedSteps.length ?? 0) / MINDSET_STUDY_TOTAL_STEPS) * 100
+      ),
+      metric: `${state.mindSetStudy?.completedSteps.length ?? 0} / ${MINDSET_STUDY_TOTAL_STEPS} etapas da prática`,
+      xpValue: xp.mindSetStudy,
+      videoSrc: PILLAR_VIDEOS.mindSetTop,
+    },
   ];
 
   const safeTotal = Math.max(1, xp.total);
   const breakdownItems = [
     { label: 'Physical', value: xp.physical + xp.squats, color: '#00FF88' },
-    { label: 'Mindset', value: xp.mindset, color: '#34D399' },
+    { label: 'Mindfullness', value: xp.mindset, color: '#34D399' },
     { label: 'Hydration', value: xp.hydration, color: '#10B981' },
     { label: 'Money', value: xp.money, color: '#059669' },
     { label: 'Vídeos', value: xp.videos, color: '#FACC15' },
     { label: 'Metafísica', value: xp.metaphysics, color: '#A855F7' },
+    { label: 'Mind Set', value: xp.mindSetStudy, color: '#38BDF8' },
   ];
 
   return (
@@ -183,7 +197,7 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
           Evolução física, mental, energética e financeira.
         </h1>
         <p className="mt-3 max-w-2xl text-base sm:text-[17px] leading-relaxed text-[#A3B3A9]">
-          Seis pilares integrados, um único saldo de experiência e progressão até o Nível 33.
+          Sete pilares integrados, um único saldo de experiência e progressão até o Nível 33.
         </p>
 
         {/* Global Golden Luminous XP Card — Liquid Glass */}
@@ -293,10 +307,10 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
         </div>
       </section>
 
-      {/* Six Core Pillars (Interactive Blocks with Video Badges) */}
+      {/* Seven Core Pillars (Interactive Blocks with Video Badges) */}
       <section aria-labelledby="pillars-heading" className="space-y-5">
         <h2 id="pillars-heading" className="font-display text-2xl font-bold text-[#F4F7F4]">
-          Os seis pilares
+          Os sete pilares
         </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch">
@@ -378,7 +392,7 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
               Calendário de consistência
             </h2>
             <p className="mt-1 text-sm text-[#A3B3A9]">
-              Últimos 14 dias combinando Physical (flexões, barras e agachamentos), Mindset, Hydration e Vídeos.
+              Últimos 14 dias combinando Physical (flexões, barras e agachamentos), Mindfullness, Hydration e Vídeos.
             </p>
           </div>
           <span className="text-xs font-mono-num text-[#A3B3A9]">
@@ -449,7 +463,7 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
               Sistema de níveis (1 a 33)
             </h2>
             <p className="mt-1 text-sm text-[#A3B3A9]">
-              Seis patamares evolutivos alimentados por todos os seis pilares.
+              Seis patamares evolutivos alimentados por todos os sete pilares.
             </p>
           </div>
           <span className="font-mono-num text-xs font-semibold text-[#FACC15]">

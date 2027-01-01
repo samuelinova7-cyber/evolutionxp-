@@ -287,12 +287,12 @@ export function MindsetSection({
 
           <PillarVideoBadge
             src={PILLAR_VIDEOS.mindset}
-            label="Meditação"
+            label="Mindfullness"
             className="mt-5 h-32 w-32 sm:h-36 sm:w-36 shadow-[0_0_34px_rgba(0,255,136,0.28)]"
           />
 
           <h1 className="mt-5 font-display text-[clamp(2.25rem,5vw,3.5rem)] font-extrabold leading-[1.05] tracking-tight text-[#F4F7F4]">
-            MINDSET
+            MINDFULLNESS
           </h1>
           <p className="mt-2.5 text-base sm:text-[17px] text-[#A3B3A9]">
             Train your mind. Evolve yourself.
@@ -636,7 +636,7 @@ export function MindsetSection({
             </p>
           </div>
           <div className="glass-info rounded-2xl p-4 sm:p-5">
-            <p className="text-xs text-[#A3B3A9]">XP do Mindset</p>
+            <p className="text-xs text-[#A3B3A9]">XP do Mindfullness</p>
             <p className="mt-2 font-mono-num text-2xl font-bold text-[#F4F7F4]">
               {totalMindsetXp} <span className="text-xs font-medium text-[#A3B3A9]">XP</span>
             </p>

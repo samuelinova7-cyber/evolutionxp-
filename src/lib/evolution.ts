@@ -27,6 +27,10 @@ export const METAPHYSICS_PRIMARY_GOAL = 99;
 export const METAPHYSICS_XP_PER_DAY = 25;
 export const METAPHYSICS_CYCLE_BONUS_XP = 150;
 
+export const MINDSET_STUDY_STEP_XP = 10; // +10 XP por etapa concluída na prática de 20 min (0/8)
+export const MINDSET_STUDY_COMPLETE_BONUS_XP = 40; // +40 XP bônus ao concluir 8/8 etapas
+export const MINDSET_STUDY_TOTAL_STEPS = 8;
+
 export const MONEY_MONTHLY_GOAL_BRL = 5000;
 export const MONEY_APPROACHES_GOAL = 100;
 export const MONEY_PRESENTATIONS_GOAL = 50;
@@ -56,16 +60,30 @@ export const PILLAR_VIDEOS = {
     'https://res.cloudinary.com/ojr5viii/video/upload/v1798734035/Animate_energy_and_chakras_4fa6ffed_1.mp4',
   metaphysicsLab:
     'https://res.cloudinary.com/ojr5viii/video/upload/v1798734043/Adicionar_movimentos_leves_16_9_af61448d.mp4',
+  mindSetTop:
+    'https://res.cloudinary.com/ojr5viii/video/upload/v1798761629/Adicionar_anima%C3%A7%C3%A3o_aos_elementos__5588ed28.mp4',
+  mindSetArt:
+    'https://res.cloudinary.com/ojr5viii/video/upload/v1798761603/coloque_movimentos_leves_nessa_arte_2e58d24c_1.mp4',
 } as const;
 
 export type AppTab =
   | 'overview'
   | 'physical'
   | 'mindset'
+  | 'mindset_study'
   | 'hydration'
   | 'money'
   | 'videos'
   | 'metaphysics';
+export type HermeticPracticeStepId =
+  | 'mentalismo'
+  | 'correspondencia'
+  | 'vibracao'
+  | 'polaridade'
+  | 'ritmo'
+  | 'causa_efeito'
+  | 'genero'
+  | 'integracao';
 export type MetaphysicsViewMode = 'hybrid' | 'aura' | 'lab';
 export type ExerciseId = 'pushups' | 'pullups';
 export type SquatBlockId = 'right' | 'left' | 'both';
@@ -489,6 +507,23 @@ export interface EvolutionState {
 
   // Pillar 06 — Metafísica (Retenção Seminal & Kundalini — NÃO reseta à meia-noite)
   metaphysics: MetaphysicsState;
+
+  // Pillar 07 — Mind Set (O Caibalion — prática dos 7 princípios 0/8)
+  mindSetStudy: MindSetStudyState;
+}
+
+export interface MindSetStudyState {
+  completedSteps: HermeticPracticeStepId[];
+  completedPractices: number;
+  dailyReflection: string;
+}
+
+export function createDefaultMindSetStudyState(): MindSetStudyState {
+  return {
+    completedSteps: [],
+    completedPractices: 0,
+    dailyReflection: '',
+  };
 }
 
 export interface ChakraMeta {
@@ -846,11 +881,13 @@ export const DEFAULT_STATE: EvolutionState = {
   videosHistory: {},
   squatsHistory: {},
   metaphysics: createDefaultMetaphysicsState(),
+  mindSetStudy: createDefaultMindSetStudyState(),
 };
 
 export interface XpBreakdown {
   physical: number;
   mindset: number;
+  mindSetStudy: number;
   hydration: number;
   money: number;
   videos: number;
@@ -950,9 +987,21 @@ export function computeMetaphysicsXp(state: EvolutionState): number {
   );
 }
 
+export function computeMindSetStudyXp(state: EvolutionState): number {
+  const study = state.mindSetStudy ?? createDefaultMindSetStudyState();
+  const completedPracticesXp =
+    Math.max(0, study.completedPractices) *
+    (MINDSET_STUDY_TOTAL_STEPS * MINDSET_STUDY_STEP_XP + MINDSET_STUDY_COMPLETE_BONUS_XP);
+  const currentSteps = Math.min(MINDSET_STUDY_TOTAL_STEPS, study.completedSteps.length);
+  const currentBonus =
+    currentSteps >= MINDSET_STUDY_TOTAL_STEPS ? MINDSET_STUDY_COMPLETE_BONUS_XP : 0;
+  return completedPracticesXp + currentSteps * MINDSET_STUDY_STEP_XP + currentBonus;
+}
+
 export function computeXpBreakdown(state: EvolutionState): XpBreakdown {
   const physical = computePhysicalXp(state);
   const mindset = computeMindsetXp(state);
+  const mindSetStudy = computeMindSetStudyXp(state);
   const hydration = computeHydrationXp(state);
   const money = computeMoneyXp(state);
   const videos = computeVideosXp(state);
@@ -961,12 +1010,21 @@ export function computeXpBreakdown(state: EvolutionState): XpBreakdown {
   return {
     physical,
     mindset,
+    mindSetStudy,
     hydration,
     money,
     videos,
     squats,
     metaphysics,
-    total: physical + mindset + hydration + money + videos + squats + metaphysics,
+    total:
+      physical +
+      mindset +
+      mindSetStudy +
+      hydration +
+      money +
+      videos +
+      squats +
+      metaphysics,
   };
 }
 
@@ -1373,6 +1431,38 @@ function normalizeState(parsed: Partial<EvolutionState>): EvolutionState {
           raw.viewMode === 'hybrid' || raw.viewMode === 'aura' || raw.viewMode === 'lab'
             ? raw.viewMode
             : 'hybrid',
+      };
+    })(),
+    mindSetStudy: (() => {
+      const raw = parsed.mindSetStudy;
+      if (!raw || typeof raw !== 'object') return createDefaultMindSetStudyState();
+      const validIds: HermeticPracticeStepId[] = [
+        'mentalismo',
+        'correspondencia',
+        'vibracao',
+        'polaridade',
+        'ritmo',
+        'causa_efeito',
+        'genero',
+        'integracao',
+      ];
+      const completedSteps = Array.isArray(raw.completedSteps)
+        ? Array.from(
+            new Set(
+              raw.completedSteps.filter((id): id is HermeticPracticeStepId =>
+                validIds.includes(id as HermeticPracticeStepId)
+              )
+            )
+          )
+        : [];
+      const completedPractices =
+        typeof raw.completedPractices === 'number' && Number.isFinite(raw.completedPractices)
+          ? Math.max(0, Math.floor(raw.completedPractices))
+          : 0;
+      return {
+        completedSteps,
+        completedPractices,
+        dailyReflection: typeof raw.dailyReflection === 'string' ? raw.dailyReflection : '',
       };
     })(),
   };
