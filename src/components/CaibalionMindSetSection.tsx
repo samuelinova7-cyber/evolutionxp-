@@ -4,10 +4,14 @@ import {
   ChevronUp,
   Compass,
   Eye,
+  Pause,
+  Play,
   RotateCcw,
   Sparkles,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   CAUSE_EFFECT_TABLE,
   CONSCIOUSNESS_TABLE,
@@ -20,11 +24,24 @@ import {
   INTRO_SYMBOLS,
   MENTALISM_SEQUENCE,
 } from '../data/caibalionData';
-import { playClickSound, unlockAudio } from '../lib/audio';
 import {
+  type BookMeditationAudioMode,
+  playBookStageTransitionSound,
+  playClickSound,
+  playMeditationStartSound,
+  playToggleOnSound,
+  startBookMeditationAudio,
+  stopBookMeditationAudio,
+  unlockAudio,
+  updateBookMeditationAudio,
+} from '../lib/audio';
+import {
+  formatTimerMMSS,
   type HermeticPracticeStepId,
   MINDSET_STUDY_COMPLETE_BONUS_XP,
   MINDSET_STUDY_STEP_XP,
+  MINDSET_STUDY_TIMER_MIN_SECONDS,
+  MINDSET_STUDY_TIMER_XP,
   MINDSET_STUDY_TOTAL_STEPS,
   type MindSetStudyState,
   PILLAR_VIDEOS,
@@ -34,23 +51,191 @@ interface MindSetSectionProps {
   study: MindSetStudyState;
   totalMindSetXp: number;
   soundEnabled: boolean;
+  audioMode: BookMeditationAudioMode;
+  audioVolume: number;
   onToggleStep: (stepId: HermeticPracticeStepId) => void;
   onResetPractice: () => void;
   onUpdateReflection: (text: string) => void;
+  onUpdateTimerElapsed: (elapsedSeconds: number) => void;
+  onResetTimer: () => void;
+  onCompleteTimerSession: (elapsedSeconds: number) => void;
+  onChangeAudioMode: (mode: BookMeditationAudioMode) => void;
+  onChangeAudioVolume: (volume: number) => void;
 }
+
+const HERMETIC_AUDIO_MODES: { id: BookMeditationAudioMode; label: string }[] = [
+  { id: 'rhythmic', label: 'Tic-Tac Rítmico' },
+  { id: 'zen', label: 'Pulso Zen' },
+  { id: 'alerts', label: 'Só Marcos' },
+];
+
+const GUIDED_STAGES = [
+  {
+    id: 1,
+    range: '00:00 – 10:00',
+    title: 'Ancoragem & Silêncio',
+    focus: 'Mentalismo e respiração consciente — observe os pensamentos sem segui-los.',
+    start: 0,
+    end: 600,
+  },
+  {
+    id: 2,
+    range: '10:00 – 20:00',
+    title: 'Imersão nos Princípios',
+    focus: 'Contemple Correspondência, Vibração, Polaridade e Ritmo na sua realidade atual.',
+    start: 600,
+    end: 1200,
+  },
+  {
+    id: 3,
+    range: '20:00 – 30:00',
+    title: 'Integração & Direção',
+    focus: 'Causa e Efeito e Gênero — escolha 1 ação prática e clara ao encerrar.',
+    start: 1200,
+    end: 1800,
+  },
+] as const;
 
 export function MindSetSection({
   study,
   totalMindSetXp,
   soundEnabled,
+  audioMode,
+  audioVolume,
   onToggleStep,
   onResetPractice,
   onUpdateReflection,
+  onUpdateTimerElapsed,
+  onResetTimer,
+  onCompleteTimerSession,
+  onChangeAudioMode,
+  onChangeAudioVolume,
 }: MindSetSectionProps) {
   const [openPrinciple, setOpenPrinciple] = useState<number | null>(1);
+  const [isRunning, setIsRunning] = useState(false);
+  const [liveSeconds, setLiveSeconds] = useState<number>(study.timerElapsedSeconds ?? 0);
+  const [pulseBanner, setPulseBanner] = useState<string | null>(null);
+  const lastElapsedRef = useRef<number>(study.timerElapsedSeconds ?? 0);
+  const startWallRef = useRef<number | null>(null);
+  const baseSecondsRef = useRef<number>(study.timerElapsedSeconds ?? 0);
+  const firedStageRef = useRef<Set<number>>(new Set());
+
   const completedCount = study.completedSteps.length;
   const practicePercent = Math.round((completedCount / MINDSET_STUDY_TOTAL_STEPS) * 100);
   const isPracticeComplete = completedCount >= MINDSET_STUDY_TOTAL_STEPS;
+  const timerRemaining = Math.max(0, MINDSET_STUDY_TIMER_MIN_SECONDS - liveSeconds);
+  const timerPercent = Math.min(
+    100,
+    Math.round((liveSeconds / MINDSET_STUDY_TIMER_MIN_SECONDS) * 100)
+  );
+  const canCompleteTimer = liveSeconds >= MINDSET_STUDY_TIMER_MIN_SECONDS;
+  const currentStage =
+    liveSeconds < 600 ? GUIDED_STAGES[0] : liveSeconds < 1200 ? GUIDED_STAGES[1] : GUIDED_STAGES[2];
+
+  // Sync when persisted timer resets externally
+  useEffect(() => {
+    if (!isRunning) {
+      const persisted = study.timerElapsedSeconds ?? 0;
+      setLiveSeconds(persisted);
+      lastElapsedRef.current = persisted;
+      baseSecondsRef.current = persisted;
+    }
+  }, [study.timerElapsedSeconds, isRunning]);
+
+  // Real-time accurate interval using wall clock
+  useEffect(() => {
+    if (!isRunning) return;
+    const tickId = window.setInterval(() => {
+      if (startWallRef.current === null) return;
+      const elapsedNow =
+        baseSecondsRef.current + Math.floor((Date.now() - startWallRef.current) / 1000);
+      const clamped = Math.min(MINDSET_STUDY_TIMER_MIN_SECONDS, elapsedNow);
+
+      if (clamped !== lastElapsedRef.current) {
+        lastElapsedRef.current = clamped;
+        setLiveSeconds(clamped);
+        onUpdateTimerElapsed(clamped);
+
+        if (clamped >= 600 && !firedStageRef.current.has(2)) {
+          firedStageRef.current.add(2);
+          playBookStageTransitionSound(soundEnabled, 2);
+          setPulseBanner('10 minutos concluídos — Etapa 2: Imersão nos Princípios');
+        }
+        if (clamped >= 1200 && !firedStageRef.current.has(3)) {
+          firedStageRef.current.add(3);
+          playBookStageTransitionSound(soundEnabled, 3);
+          setPulseBanner('20 minutos concluídos — Etapa 3: Integração & Direção');
+        }
+        if (clamped >= MINDSET_STUDY_TIMER_MIN_SECONDS) {
+          setIsRunning(false);
+          startWallRef.current = null;
+          stopBookMeditationAudio(false);
+          playBookStageTransitionSound(soundEnabled, 'complete');
+          setPulseBanner('30 minutos concluídos! Clique em Concluir sessão para resgatar +50 XP.');
+        }
+      }
+    }, 500);
+    return () => window.clearInterval(tickId);
+  }, [isRunning, onUpdateTimerElapsed, soundEnabled]);
+
+  // Keep Web Audio ambient loop synced
+  useEffect(() => {
+    updateBookMeditationAudio(audioMode, audioVolume, soundEnabled, isRunning);
+  }, [audioMode, audioVolume, soundEnabled, isRunning]);
+
+  // Cleanup audio on unmount
+  useEffect(() => {
+    return () => {
+      stopBookMeditationAudio(true);
+    };
+  }, []);
+
+  const handleToggleTimer = () => {
+    unlockAudio();
+    if (isRunning) {
+      playClickSound(soundEnabled);
+      setIsRunning(false);
+      startWallRef.current = null;
+      baseSecondsRef.current = liveSeconds;
+      stopBookMeditationAudio(false);
+      return;
+    }
+    if (canCompleteTimer) return;
+    playMeditationStartSound(soundEnabled);
+    baseSecondsRef.current = liveSeconds;
+    startWallRef.current = Date.now();
+    setIsRunning(true);
+    setPulseBanner(null);
+    startBookMeditationAudio(audioMode, audioVolume, soundEnabled);
+  };
+
+  const handleResetTimerLocal = () => {
+    unlockAudio();
+    playClickSound(soundEnabled);
+    setIsRunning(false);
+    startWallRef.current = null;
+    baseSecondsRef.current = 0;
+    lastElapsedRef.current = 0;
+    firedStageRef.current.clear();
+    setLiveSeconds(0);
+    setPulseBanner(null);
+    stopBookMeditationAudio(false);
+    onResetTimer();
+  };
+
+  const handleFinishTimerSession = () => {
+    unlockAudio();
+    if (!canCompleteTimer) return;
+    setIsRunning(false);
+    startWallRef.current = null;
+    baseSecondsRef.current = 0;
+    lastElapsedRef.current = 0;
+    firedStageRef.current.clear();
+    stopBookMeditationAudio(false);
+    onCompleteTimerSession(liveSeconds);
+    setLiveSeconds(0);
+    setPulseBanner(null);
+  };
 
   const togglePrinciple = (num: number) => {
     unlockAudio();
@@ -786,15 +971,19 @@ export function MindSetSection({
         </div>
       </section>
 
-      {/* 9. Interactive 20-Minute Hermetic Meditation Practice (0/8) */}
+      {/* 9. Interactive 30-Minute Hermetic Meditation Timer + Practice (0/8) */}
       <section
         aria-labelledby="hermetic-practice-heading"
-        className="glass-panel-strong rounded-3xl p-6 sm:p-8 border border-[#34D399]/35 space-y-6"
+        className={`glass-panel-strong rounded-3xl p-6 sm:p-8 border space-y-6 transition-all ${
+          isRunning
+            ? 'border-[#00FF88]/70 shadow-[0_0_40px_rgba(0,255,136,0.22)]'
+            : 'border-[#34D399]/35'
+        }`}
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <p className="font-mono-num text-xs font-semibold uppercase tracking-[0.16em] text-[#34D399]">
-              Seção 09 · Prática de 20 minutos
+              Seção 09 · Temporizador de 30 minutos &amp; Prática guiada
             </p>
             <h2
               id="hermetic-practice-heading"
@@ -803,8 +992,7 @@ export function MindSetSection({
               Meditação dos sete princípios
             </h2>
             <p className="text-xs sm:text-sm text-[#A3B3A9]">
-              +{MINDSET_STUDY_STEP_XP} XP por etapa · +{MINDSET_STUDY_COMPLETE_BONUS_XP} XP bônus ao
-              concluir 8/8 · Práticas completas: {study.completedPractices}
+              +{MINDSET_STUDY_TIMER_XP} XP por sessão de 30 min · +{MINDSET_STUDY_STEP_XP} XP por etapa · +{MINDSET_STUDY_COMPLETE_BONUS_XP} XP ao fechar 8/8 · Sessões: {study.timerCompletedCount ?? 0}
             </p>
           </div>
 
@@ -828,6 +1016,197 @@ export function MindSetSection({
           </div>
         </div>
 
+        {/* Embedded 30-Minute Mindfulness Meditation Timer with Circular Pie */}
+        <div className="rounded-2xl border border-[#34D399]/30 bg-[#050b08]/80 p-5 sm:p-6 space-y-5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            {/* Circular Pie Countdown */}
+            <div className="lg:col-span-4 flex flex-col items-center justify-center">
+              <div className="relative flex h-44 w-44 items-center justify-center">
+                <svg viewBox="0 0 180 180" className="h-full w-full -rotate-90">
+                  <defs>
+                    <linearGradient id="hermetic-timer-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor={canCompleteTimer ? '#F59E0B' : '#10B981'} />
+                      <stop offset="100%" stopColor={canCompleteTimer ? '#FEF08A' : '#00FF88'} />
+                    </linearGradient>
+                  </defs>
+                  <circle
+                    cx="90"
+                    cy="90"
+                    r="76"
+                    fill="rgba(4,9,7,0.85)"
+                    stroke="rgba(52,211,153,0.16)"
+                    strokeWidth="12"
+                  />
+                  <circle
+                    cx="90"
+                    cy="90"
+                    r="76"
+                    fill="none"
+                    stroke="url(#hermetic-timer-grad)"
+                    strokeWidth="12"
+                    strokeLinecap="round"
+                    strokeDasharray={2 * Math.PI * 76}
+                    strokeDashoffset={(2 * Math.PI * 76) * (1 - timerPercent / 100)}
+                    className="transition-[stroke-dashoffset] duration-500 ease-out"
+                    style={{
+                      filter: isRunning
+                        ? 'drop-shadow(0 0 10px rgba(0,255,136,0.65))'
+                        : canCompleteTimer
+                          ? 'drop-shadow(0 0 10px rgba(250,204,21,0.75))'
+                          : 'none',
+                    }}
+                  />
+                </svg>
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-[#34D399]">
+                    Etapa {currentStage.id}/3
+                  </span>
+                  <span
+                    className={`font-mono-num text-3xl font-extrabold mt-0.5 ${
+                      canCompleteTimer ? 'text-[#FEF08A]' : 'text-[#F4F7F4]'
+                    }`}
+                  >
+                    {formatTimerMMSS(timerRemaining)}
+                  </span>
+                  <span className="font-mono-num text-[10px] text-[#A3B3A9] mt-0.5">
+                    {timerPercent}% concluído
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Timer Controls, Stages & Audio */}
+            <div className="lg:col-span-8 space-y-4">
+              {pulseBanner && (
+                <div className="rounded-xl border border-[#FACC15]/55 bg-[#FACC15]/10 px-4 py-2.5 text-xs font-semibold text-[#FEF08A]">
+                  {pulseBanner}
+                </div>
+              )}
+
+              {/* 3 Guided Stages */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                {GUIDED_STAGES.map((stage) => {
+                  const isActiveStage = currentStage.id === stage.id && liveSeconds > 0;
+                  const isDoneStage = liveSeconds >= stage.end;
+                  return (
+                    <div
+                      key={stage.id}
+                      className={`rounded-xl border p-3 transition-all ${
+                        isDoneStage
+                          ? 'border-[#FACC15]/55 bg-[#FACC15]/8'
+                          : isActiveStage
+                            ? 'border-[#00FF88]/70 bg-[#00FF88]/10 shadow-[0_0_16px_rgba(0,255,136,0.14)]'
+                            : 'border-[#34D399]/18 bg-[#07100c]/60'
+                      }`}
+                    >
+                      <p className="font-mono-num text-[10px] font-bold text-[#34D399]">
+                        {stage.range}
+                      </p>
+                      <p className="mt-0.5 font-display text-xs font-bold text-[#F4F7F4]">
+                        {stage.title}
+                      </p>
+                      <p className="mt-1 text-[11px] leading-snug text-[#A3B3A9]">{stage.focus}</p>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex flex-wrap items-center gap-2.5">
+                {canCompleteTimer ? (
+                  <button
+                    type="button"
+                    onClick={handleFinishTimerSession}
+                    className="btn-glow-gold min-h-[46px] flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-xl px-6 text-sm font-extrabold whitespace-nowrap"
+                  >
+                    <Check className="h-4 w-4 stroke-[3]" aria-hidden="true" />
+                    <span>Concluir sessão (+{MINDSET_STUDY_TIMER_XP} XP)</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleToggleTimer}
+                    className={`${
+                      isRunning ? 'btn-glow-secondary text-[#00FF88]' : 'btn-glow-primary'
+                    } min-h-[46px] flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-xl px-6 text-sm font-bold whitespace-nowrap`}
+                  >
+                    {isRunning ? (
+                      <>
+                        <Pause className="h-4 w-4" aria-hidden="true" />
+                        <span>Pausar</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+                        <span>{liveSeconds > 0 ? 'Retomar 30 min' : 'Iniciar meditação (30:00)'}</span>
+                      </>
+                    )}
+                  </button>
+                )}
+
+                {liveSeconds > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleResetTimerLocal}
+                    className="btn-glow-icon min-h-[46px] min-w-[46px] inline-flex items-center justify-center rounded-xl text-[#A3B3A9]"
+                    title="Zerar cronômetro"
+                    aria-label="Zerar cronômetro dos sete princípios"
+                  >
+                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
+              {/* Audio Mode & Independent Volume */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-[#34D399]/16 pt-3.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {HERMETIC_AUDIO_MODES.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => {
+                        unlockAudio();
+                        playClickSound(soundEnabled);
+                        onChangeAudioMode(m.id);
+                      }}
+                      className={`min-h-[36px] rounded-xl border px-3 text-xs font-semibold transition-all whitespace-nowrap ${
+                        audioMode === m.id
+                          ? 'border-[#00FF88]/70 bg-[#00FF88]/16 text-[#00FF88]'
+                          : 'border-[#34D399]/20 bg-transparent text-[#A3B3A9] hover:text-[#F4F7F4]'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-2.5 min-w-[160px]">
+                  {soundEnabled && audioVolume > 0 && audioMode !== 'alerts' ? (
+                    <Volume2 className="h-4 w-4 text-[#00FF88] shrink-0" aria-hidden="true" />
+                  ) : (
+                    <VolumeX className="h-4 w-4 text-[#A3B3A9] shrink-0" aria-hidden="true" />
+                  )}
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={audioVolume}
+                    disabled={audioMode === 'alerts'}
+                    onChange={(e) => onChangeAudioVolume(parseFloat(e.target.value))}
+                    aria-label="Volume do áudio da meditação dos sete princípios"
+                    className="flex-1 h-2 rounded-full accent-[#00FF88] cursor-pointer disabled:opacity-40"
+                  />
+                  <span className="font-mono-num text-xs font-semibold text-[#F4F7F4] w-9 text-right">
+                    {audioMode === 'alerts' ? 'OFF' : `${Math.round(audioVolume * 100)}%`}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Practice Checklist 0/8 */}
         <div className="evo-progress-track h-2.5 w-full overflow-hidden rounded-full">
           <div
             className={`h-full w-full origin-left rounded-full transition-transform duration-300 ${
@@ -850,11 +1229,15 @@ export function MindSetSection({
                 key={step.id}
                 type="button"
                 aria-pressed={done}
-                onClick={() => onToggleStep(step.id)}
+                onClick={() => {
+                  unlockAudio();
+                  playToggleOnSound(soundEnabled, !done);
+                  onToggleStep(step.id);
+                }}
                 className={`text-left rounded-2xl border p-4 transition-all duration-200 flex items-start gap-3.5 ${
                   done
                     ? 'border-[#00FF88]/65 bg-[#00FF88]/10 shadow-[0_0_20px_rgba(0,255,136,0.14)]'
-                    : 'border-[#34D399]/20 bg-[#060c09]/70 hover:border-[#34D399]/45'
+                    : 'border-[#34D399]/20 bg-[#060c09]/70 hover:border-[#34D399]/45 hover:-translate-y-0.5'
                 }`}
               >
                 <span

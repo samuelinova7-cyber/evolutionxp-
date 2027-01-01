@@ -173,7 +173,7 @@ export function playStartupSound(enabled: boolean): void {
 }
 
 /**
- * Navigation tab switch: short technological whoosh/swipe sound.
+ * Navigation tab switch: crisp holographic whoosh with subtle harmonic chime.
  */
 export function playTabWhooshSound(enabled: boolean): void {
   const ctx = ensureRunning(enabled);
@@ -182,20 +182,28 @@ export function playTabWhooshSound(enabled: boolean): void {
   const now = ctx.currentTime;
   playNoiseBurst(ctx, {
     startTime: now,
-    duration: 0.14,
+    duration: 0.145,
     filterType: 'bandpass',
-    startFreq: 680,
-    endFreq: 2600,
-    q: 2.8,
-    volume: 0.042,
+    startFreq: 560,
+    endFreq: 3100,
+    q: 3.1,
+    volume: 0.04,
   });
   playTone(ctx, {
     type: 'sine',
-    startFreq: 320,
-    endFreq: 640,
+    startFreq: 340,
+    endFreq: 690,
     startTime: now,
-    duration: 0.1,
-    volume: 0.032,
+    duration: 0.11,
+    volume: 0.036,
+  });
+  playTone(ctx, {
+    type: 'triangle',
+    startFreq: 1020,
+    endFreq: 1360,
+    startTime: now + 0.03,
+    duration: 0.075,
+    volume: 0.018,
   });
 }
 
@@ -205,7 +213,7 @@ export function playTabWhooshSound(enabled: boolean): void {
 export function playHoverSound(enabled: boolean): void {
   if (!enabled) return;
   const nowMs = performance.now();
-  if (nowMs - lastHoverPlayedAt < 90) return;
+  if (nowMs - lastHoverPlayedAt < 75) return;
   const ctx = getAudioContext();
   if (!ctx || ctx.state !== 'running') return;
   lastHoverPlayedAt = nowMs;
@@ -213,38 +221,89 @@ export function playHoverSound(enabled: boolean): void {
   const now = ctx.currentTime;
   playTone(ctx, {
     type: 'sine',
-    startFreq: 760,
-    endFreq: 1020,
+    startFreq: 820,
+    endFreq: 1180,
     startTime: now,
-    duration: 0.034,
-    volume: 0.016,
+    duration: 0.036,
+    volume: 0.018,
+  });
+  playTone(ctx, {
+    type: 'triangle',
+    startFreq: 1640,
+    endFreq: 2040,
+    startTime: now + 0.008,
+    duration: 0.025,
+    volume: 0.008,
   });
 }
 
 /**
- * Clique / confirmação geral (pop/blip curto).
+ * Clique / confirmação geral refinada (tactile crystal pop + harmonic shimmer).
  */
 export function playClickSound(enabled: boolean): void {
   const ctx = ensureRunning(enabled);
   if (!ctx) return;
 
   const now = ctx.currentTime;
+  playNoiseBurst(ctx, {
+    startTime: now,
+    duration: 0.022,
+    filterType: 'highpass',
+    startFreq: 1900,
+    volume: 0.018,
+  });
   playTone(ctx, {
     type: 'triangle',
-    startFreq: 420,
-    endFreq: 720,
+    startFreq: 440,
+    endFreq: 780,
     startTime: now,
-    duration: 0.065,
-    volume: 0.065,
+    duration: 0.068,
+    volume: 0.068,
   });
   playTone(ctx, {
     type: 'sine',
-    startFreq: 840,
-    endFreq: 1120,
-    startTime: now + 0.025,
-    duration: 0.06,
-    volume: 0.04,
+    startFreq: 880,
+    endFreq: 1320,
+    startTime: now + 0.02,
+    duration: 0.075,
+    volume: 0.042,
   });
+  playTone(ctx, {
+    type: 'sine',
+    startFreq: 1760,
+    startTime: now + 0.03,
+    duration: 0.08,
+    volume: 0.016,
+  });
+}
+
+/**
+ * Som tátil para ligar/desligar opções e alternar checkboxes.
+ */
+export function playToggleOnSound(enabled: boolean, isOn: boolean): void {
+  const ctx = ensureRunning(enabled);
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  if (isOn) {
+    playTone(ctx, { type: 'sine', startFreq: 523.25, endFreq: 659.25, startTime: now, duration: 0.07, volume: 0.06 });
+    playTone(ctx, { type: 'triangle', startFreq: 783.99, endFreq: 1046.5, startTime: now + 0.045, duration: 0.11, volume: 0.048 });
+  } else {
+    playTone(ctx, { type: 'sine', startFreq: 620, endFreq: 410, startTime: now, duration: 0.085, volume: 0.05 });
+    playTone(ctx, { type: 'triangle', startFreq: 390, endFreq: 280, startTime: now + 0.035, duration: 0.08, volume: 0.032 });
+  }
+}
+
+/**
+ * Nota musical pentatônica suave ao explorar fatias do gráfico pizza ou barras de evolução.
+ */
+export function playChartSelectSound(enabled: boolean, index = 0): void {
+  const ctx = ensureRunning(enabled);
+  if (!ctx) return;
+  const scale = [392.0, 440.0, 493.88, 587.33, 659.25, 783.99, 880.0];
+  const freq = scale[Math.abs(index) % scale.length];
+  const now = ctx.currentTime;
+  playTone(ctx, { type: 'sine', startFreq: freq, startTime: now, duration: 0.16, volume: 0.048, attack: 0.008 });
+  playTone(ctx, { type: 'triangle', startFreq: freq * 2, startTime: now + 0.01, duration: 0.11, volume: 0.016, attack: 0.008 });
 }
 
 /**

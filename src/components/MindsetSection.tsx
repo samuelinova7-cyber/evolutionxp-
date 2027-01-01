@@ -1,7 +1,6 @@
 import { Check, Pause, Play, RotateCcw, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
-  type BookMeditationAudioMode,
   type MeditationAudioMode,
   playClickSound,
   playErrorSound,
@@ -14,7 +13,6 @@ import {
   updateMeditationAmbient,
 } from '../lib/audio';
 import {
-  type BookRecord,
   computeConsecutiveStreak,
   createEmptyMindsetDay,
   formatTimerMMSS,
@@ -29,7 +27,6 @@ import {
   type MindsetDayRecord,
   PILLAR_VIDEOS,
 } from '../lib/evolution';
-import { BookMindfulnessPanel } from './BookMindfulnessPanel';
 import { PillarVideoBadge } from './PillarVideoBadge';
 
 interface MindsetSectionProps {
@@ -43,19 +40,6 @@ interface MindsetSectionProps {
   onUpdateSessionElapsed: (dateKey: string, sessionId: MeditationSessionId, elapsedSeconds: number) => void;
   onCompleteSession: (dateKey: string, sessionId: MeditationSessionId, elapsedSeconds: number) => void;
   onResetSessionTimer: (dateKey: string, sessionId: MeditationSessionId) => void;
-  books: BookRecord[];
-  selectedBookId: string | null;
-  bookAudioMode: BookMeditationAudioMode;
-  bookAudioVolume: number;
-  onAddBook: (payload: { title: string; author: string; theme: string }) => void;
-  onSelectBook: (bookId: string) => void;
-  onDeleteBook: (bookId: string) => void;
-  onUpdateBookNotes: (bookId: string, notes: string) => void;
-  onUpdateBookElapsed: (bookId: string, elapsedSeconds: number) => void;
-  onCompleteBookSession: (bookId: string, elapsedSeconds: number) => void;
-  onResetBookTimer: (bookId: string) => void;
-  onChangeBookAudioMode: (mode: BookMeditationAudioMode) => void;
-  onChangeBookAudioVolume: (volume: number) => void;
 }
 
 const WEEKDAY_SHORT = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
@@ -79,19 +63,6 @@ export function MindsetSection({
   onUpdateSessionElapsed,
   onCompleteSession,
   onResetSessionTimer,
-  books,
-  selectedBookId,
-  bookAudioMode,
-  bookAudioVolume,
-  onAddBook,
-  onSelectBook,
-  onDeleteBook,
-  onUpdateBookNotes,
-  onUpdateBookElapsed,
-  onCompleteBookSession,
-  onResetBookTimer,
-  onChangeBookAudioMode,
-  onChangeBookAudioVolume,
 }: MindsetSectionProps) {
   const todayKey = getTodayKey();
   const todayRecord = mindsetHistory[todayKey] ?? createEmptyMindsetDay(todayKey);
@@ -430,24 +401,6 @@ export function MindsetSection({
           </div>
         </div>
       </section>
-
-      {/* Book-linked 30-min Mindfulness Meditation (NO duplicate tab) */}
-      <BookMindfulnessPanel
-        books={books}
-        selectedBookId={selectedBookId}
-        soundEnabled={soundEnabled}
-        audioMode={bookAudioMode}
-        audioVolume={bookAudioVolume}
-        onAddBook={onAddBook}
-        onSelectBook={onSelectBook}
-        onDeleteBook={onDeleteBook}
-        onUpdateNotes={onUpdateBookNotes}
-        onUpdateElapsed={onUpdateBookElapsed}
-        onCompleteBookSession={onCompleteBookSession}
-        onResetBookTimer={onResetBookTimer}
-        onChangeAudioMode={onChangeBookAudioMode}
-        onChangeAudioVolume={onChangeBookAudioVolume}
-      />
 
       {/* Three Meditation Cards */}
       <section aria-labelledby="meditation-sessions-heading">

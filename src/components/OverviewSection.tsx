@@ -32,19 +32,19 @@ import {
   VIDEO_DAILY_GOAL,
   type XpBreakdown,
 } from '../lib/evolution';
-import { IaReactiveVideoSlot } from './IaReactiveVideoSlot';
+import {
+  type EvolutionDayPoint,
+  EvolutionTrendChart,
+  LevelProgressPie,
+  PillarMiniPie,
+  XpDonutChart,
+} from './EvolutionCharts';
 import { PillarVideoBadge } from './PillarVideoBadge';
 
 interface OverviewSectionProps {
   state: EvolutionState;
   xp: XpBreakdown;
   onNavigate: (tab: AppTab) => void;
-  iaLocalVideoUrl: string | null;
-  isRobotSpeaking: boolean;
-  onSaveIaVideoUrl: (url: string) => void;
-  onSelectIaLocalVideo: (file: File) => void;
-  onToggleIaVideoIdleMode: () => void;
-  onTestRobotSpeech: () => void;
 }
 
 const TIER_ORDER: TierId[] = ['bronze', 'prata', 'ouro', 'esmeralda', 'safira', 'diamante'];
@@ -53,12 +53,6 @@ export function OverviewSection({
   state,
   xp,
   onNavigate,
-  iaLocalVideoUrl,
-  isRobotSpeaking,
-  onSaveIaVideoUrl,
-  onSelectIaLocalVideo,
-  onToggleIaVideoIdleMode,
-  onTestRobotSpeech,
 }: OverviewSectionProps) {
   const todayKey = getTodayKey();
   const monthKey = getMonthKey();
@@ -129,9 +123,9 @@ export function OverviewSection({
       id: 'mindset',
       code: '02',
       name: 'MINDFULLNESS',
-      summary: 'Meditação diária & livros (30 min)',
+      summary: 'Meditação diária guiada (3 sessões)',
       percent: mindsetStats.percent,
-      metric: `${mindsetStats.completedSessions} / 3 sessões · ${state.books?.length ?? 0} livros`,
+      metric: `${mindsetStats.completedSessions} / 3 sessões hoje`,
       xpValue: xp.mindset + xp.booksMindfulness,
       videoSrc: PILLAR_VIDEOS.mindset,
     },
@@ -189,7 +183,6 @@ export function OverviewSection({
     },
   ];
 
-  const safeTotal = Math.max(1, xp.total);
   const breakdownItems = [
     { label: 'Physical', value: xp.physical + xp.squats, color: '#00FF88' },
     { label: 'Mindfullness', value: xp.mindset + xp.booksMindfulness, color: '#34D399' },
@@ -199,6 +192,26 @@ export function OverviewSection({
     { label: 'Metafísica', value: xp.metaphysics, color: '#A855F7' },
     { label: 'Mind Set', value: xp.mindSetStudy, color: '#38BDF8' },
   ];
+
+  const evolutionDays: EvolutionDayPoint[] = last14Keys.map((key) => {
+    const phys = state.physicalHistory[key];
+    const mind = getMindsetDayStats(state.mindsetHistory[key]);
+    const hyd = state.hydrationHistory[key];
+    const vid = getVideoDayStats(state.videosHistory[key]);
+    const sq = getSquatDayStats(state.squatsHistory[key]);
+    const physDone = Boolean(phys?.completedMission) && sq.isComplete;
+    const mindDone = mind.isComplete;
+    const hydDone = Boolean(hyd && hyd.goalMl > 0 && hyd.volumeMl >= hyd.goalMl);
+    const vidDone = vid.isComplete;
+    return {
+      dateKey: key,
+      label: key.slice(-2),
+      score: Number(physDone) + Number(mindDone) + Number(hydDone) + Number(vidDone),
+      physicalReps: (phys?.reps ?? 0) + sq.totalReps,
+      mindsetMinutes: mind.totalMinutes,
+      videosDone: vid.completedCount,
+    };
+  });
 
   return (
     <div className="space-y-12">
@@ -217,42 +230,63 @@ export function OverviewSection({
           Sete pilares integrados, um único saldo de experiência e progressão até o Nível 33.
         </p>
 
-        {/* Global Golden Luminous XP Card — Liquid Glass */}
-        <div className="glass-panel-strong mt-7 rounded-2xl p-5 sm:p-7">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div>
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="text-[#A3B3A9]">Perfil geral</span>
-                <span aria-hidden="true" className="text-[#34D399]/35">
-                  ·
-                </span>
-                <span
-                  className="font-semibold"
-                  style={{ color: levelProgress.current.accent }}
-                >
-                  Patamar {levelProgress.current.tierName} · {levelProgress.current.tierSubtitle}
-                </span>
-              </div>
-              <p className="mt-1.5 font-display text-3xl sm:text-4xl font-extrabold text-[#F4F7F4]">
-                Nível {levelProgress.current.level}{' '}
-                <span className="font-mono-num text-xl sm:text-2xl font-bold text-[#A3B3A9]">
-                  / 33
-                </span>{' '}
-                <span className="font-sans font-normal text-[#34D399]/35">·</span>{' '}
-                <span
+        {/* Global Level Pie + Interactive XP Donut Card — Liquid Glass */}
+        <div className="glass-panel-strong mt-7 rounded-3xl p-6 sm:p-8 space-y-8">
+          <div className="flex flex-col md:flex-row items-center md:items-center justify-between gap-6">
+            <div className="flex flex-col sm:flex-row items-center sm:items-center gap-6 text-center sm:text-left">
+              <LevelProgressPie
+                percent={levelProgress.progressPercent}
+                level={levelProgress.current.level}
+                xpIntoLevel={levelProgress.xpIntoLevel}
+                xpForSpan={levelProgress.xpForLevelSpan}
+                accent={levelProgress.current.accent}
+                size={156}
+              />
+
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-xs">
+                  <span className="text-[#A3B3A9]">Perfil geral</span>
+                  <span aria-hidden="true" className="text-[#34D399]/35">
+                    ·
+                  </span>
+                  <span
+                    className="font-semibold"
+                    style={{ color: levelProgress.current.accent }}
+                  >
+                    Patamar {levelProgress.current.tierName} · {levelProgress.current.tierSubtitle}
+                  </span>
+                </div>
+                <p className="font-display text-3xl sm:text-4xl font-extrabold text-[#F4F7F4]">
+                  Nível {levelProgress.current.level}{' '}
+                  <span className="font-mono-num text-xl sm:text-2xl font-bold text-[#A3B3A9]">
+                    / 33
+                  </span>
+                </p>
+                <p
+                  className="font-display text-lg font-bold"
                   style={{
                     color: levelProgress.current.accent,
                     textShadow: `0 0 22px ${levelProgress.current.glow}`,
                   }}
                 >
                   {levelProgress.current.title}
-                </span>
-              </p>
+                </p>
+                <p className="text-xs text-[#A3B3A9]">
+                  {levelProgress.next ? (
+                    <>
+                      Próximo: <strong className="text-[#F4F7F4]">Nível {levelProgress.next.level} · {levelProgress.next.title}</strong>
+                    </>
+                  ) : (
+                    <span className="font-semibold text-[#FACC15]">Nível máximo alcançado · Ápice 33</span>
+                  )}
+                </p>
+              </div>
             </div>
-            <div className="text-left sm:text-right">
+
+            <div className="text-center md:text-right shrink-0">
               <p className="text-xs text-[#A3B3A9]">Saldo total de XP</p>
               <p
-                className="mt-1 font-mono-num text-3xl font-extrabold text-[#FEF08A]"
+                className="mt-1 font-mono-num text-3xl sm:text-4xl font-extrabold text-[#FEF08A]"
                 style={{ textShadow: '0 0 18px rgba(250, 204, 21, 0.4)' }}
               >
                 {formatNumber(xp.total)}{' '}
@@ -261,79 +295,31 @@ export function OverviewSection({
             </div>
           </div>
 
-          {/* Golden / Yellow Luminous XP Bar */}
-          <div className="evo-progress-track mt-5 h-3.5 w-full overflow-hidden rounded-full">
-            <div
-              className="evo-xp-bar-fill h-full origin-left rounded-full transition-[width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
-              style={{
-                width: `${Math.max(xp.total > 0 ? 3 : 0, levelProgress.progressPercent)}%`,
-              }}
+          {/* Interactive Pie / Donut Chart of XP distribution by pillar */}
+          <div className="border-t border-[#34D399]/18 pt-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-base sm:text-lg font-bold text-[#F4F7F4]">
+                Distribuição de XP por pilar (Pizza)
+              </h2>
+              <span className="text-xs text-[#A3B3A9]">
+                Interaja com as fatias ou itens da legenda
+              </span>
+            </div>
+            <XpDonutChart
+              items={breakdownItems}
+              totalXp={xp.total}
+              soundEnabled={state.soundEnabled}
             />
-          </div>
-
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#A3B3A9]">
-            {levelProgress.next ? (
-              <>
-                <span>
-                  Próximo: Nível {levelProgress.next.level} · {levelProgress.next.title}
-                </span>
-                <span className="font-mono-num text-[#FEF08A]/90 font-semibold">
-                  {formatNumber(levelProgress.xpIntoLevel)} /{' '}
-                  {formatNumber(levelProgress.xpForLevelSpan)} XP ({levelProgress.progressPercent}%)
-                </span>
-              </>
-            ) : (
-              <>
-                <span>Nível máximo alcançado</span>
-                <span className="font-mono-num text-[#FACC15] font-semibold">
-                  Ápice 33 · 100%
-                </span>
-              </>
-            )}
-          </div>
-
-          {/* XP distribution by pillar */}
-          <div className="mt-6 border-t border-[#34D399]/18 pt-5">
-            <div className="evo-progress-track flex h-2 w-full overflow-hidden rounded-full gap-0.5">
-              {xp.total > 0 &&
-                breakdownItems.map((item) =>
-                  item.value > 0 ? (
-                    <div
-                      key={item.label}
-                      style={{
-                        width: `${(item.value / safeTotal) * 100}%`,
-                        backgroundColor: item.color,
-                      }}
-                    />
-                  ) : null
-                )}
-            </div>
-            <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-mono-num text-[#A3B3A9]">
-              {breakdownItems.map((item) => (
-                <span key={item.label} className="inline-flex items-center gap-1.5">
-                  <span
-                    aria-hidden="true"
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: item.color }}
-                  />
-                  {item.label}: <strong className="text-[#F4F7F4]">{item.value} XP</strong>
-                </span>
-              ))}
-            </div>
           </div>
         </div>
       </section>
 
-      {/* Reactive IA Video Slot synchronized with the header robot */}
-      <IaReactiveVideoSlot
-        config={state.iaVideoConfig ?? { videoUrl: '', idleMode: 'pause' }}
-        localObjectUrl={iaLocalVideoUrl}
-        isSpeaking={isRobotSpeaking}
+      {/* Interactive 14-day Evolution Line / Bar / Ranking Charts */}
+      <EvolutionTrendChart
+        days={evolutionDays}
+        xpItems={breakdownItems}
+        totalXp={xp.total}
         soundEnabled={state.soundEnabled}
-        onSaveUrl={onSaveIaVideoUrl}
-        onSelectLocalFile={onSelectIaLocalVideo}
-        onToggleIdleMode={onToggleIaVideoIdleMode}
-        onTestSpeech={onTestRobotSpeech}
       />
 
       {/* Seven Core Pillars (Interactive Blocks with Video Badges) */}
@@ -379,24 +365,18 @@ export function OverviewSection({
                   />
                 </div>
 
-                <div className="evo-progress-track mt-5 h-2 w-full overflow-hidden rounded-full">
-                  <div
-                    className={`h-full w-full origin-left rounded-full transition-transform duration-300 ${
-                      pillar.percent > 0 ? 'evo-neon-bar-glow' : ''
-                    }`}
-                    style={{
-                      background:
-                        pillar.percent >= 100
-                          ? 'linear-gradient(90deg, #F59E0B 0%, #FACC15 55%, #FEF08A 100%)'
-                          : 'linear-gradient(90deg, #10B981 0%, #34D399 50%, #00FF88 100%)',
-                      transform: `scaleX(${pillar.percent / 100})`,
-                    }}
-                  />
+                <div className="mt-5 flex items-center justify-between gap-4 border-t border-[#34D399]/14 pt-4">
+                  <PillarMiniPie percent={pillar.percent} size={56} />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[11px] text-[#A3B3A9]">Progresso atual</p>
+                    <p className="mt-0.5 font-mono-num text-xs font-semibold text-[#F4F7F4] truncate">
+                      {pillar.metric}
+                    </p>
+                  </div>
                 </div>
               </div>
 
-              <div className="mt-4 flex items-center justify-between gap-3 text-xs">
-                <span className="font-mono-num text-[#F4F7F4]/92">{pillar.metric}</span>
+              <div className="mt-3 flex items-center justify-end gap-3 text-xs">
                 <span className="inline-flex items-center gap-1 font-semibold text-[#34D399] group-hover:text-[#00FF88] transition-colors">
                   Abrir
                   <ArrowRight

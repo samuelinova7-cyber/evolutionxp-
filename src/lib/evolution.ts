@@ -9,6 +9,8 @@ export const MINDSET_DAILY_BONUS_XP = 30;
 
 export const BOOK_MINDFULNESS_MIN_SECONDS = 30 * 60; // 1800s (30 minutos reais)
 export const BOOK_MINDFULNESS_XP = 50; // +50 XP ao concluir meditação de 30 min do livro
+export const MINDSET_STUDY_TIMER_MIN_SECONDS = 30 * 60; // 1800s (30 minutos reais)
+export const MINDSET_STUDY_TIMER_XP = 50; // +50 XP por sessão de meditação dos 7 princípios
 
 export const HYDRATION_DEFAULT_BOTTLE_ML = 1500;
 export const HYDRATION_DEFAULT_BOTTLE_COUNT = 4;
@@ -583,6 +585,8 @@ export interface MindSetStudyState {
   completedSteps: HermeticPracticeStepId[];
   completedPractices: number;
   dailyReflection: string;
+  timerElapsedSeconds: number;
+  timerCompletedCount: number;
 }
 
 export function createDefaultMindSetStudyState(): MindSetStudyState {
@@ -590,6 +594,8 @@ export function createDefaultMindSetStudyState(): MindSetStudyState {
     completedSteps: [],
     completedPractices: 0,
     dailyReflection: '',
+    timerElapsedSeconds: 0,
+    timerCompletedCount: 0,
   };
 }
 
@@ -1070,7 +1076,8 @@ export function computeMindSetStudyXp(state: EvolutionState): number {
   const currentSteps = Math.min(MINDSET_STUDY_TOTAL_STEPS, study.completedSteps.length);
   const currentBonus =
     currentSteps >= MINDSET_STUDY_TOTAL_STEPS ? MINDSET_STUDY_COMPLETE_BONUS_XP : 0;
-  return completedPracticesXp + currentSteps * MINDSET_STUDY_STEP_XP + currentBonus;
+  const timerXp = Math.max(0, study.timerCompletedCount ?? 0) * MINDSET_STUDY_TIMER_XP;
+  return completedPracticesXp + currentSteps * MINDSET_STUDY_STEP_XP + currentBonus + timerXp;
 }
 
 export function computeBooksMindfulnessXp(state: EvolutionState): number {
@@ -1550,6 +1557,14 @@ function normalizeState(parsed: Partial<EvolutionState>): EvolutionState {
         completedSteps,
         completedPractices,
         dailyReflection: typeof raw.dailyReflection === 'string' ? raw.dailyReflection : '',
+        timerElapsedSeconds:
+          typeof raw.timerElapsedSeconds === 'number' && Number.isFinite(raw.timerElapsedSeconds)
+            ? Math.max(0, Math.floor(raw.timerElapsedSeconds))
+            : 0,
+        timerCompletedCount:
+          typeof raw.timerCompletedCount === 'number' && Number.isFinite(raw.timerCompletedCount)
+            ? Math.max(0, Math.floor(raw.timerCompletedCount))
+            : 0,
       };
     })(),
     books: Array.isArray(parsed.books)
