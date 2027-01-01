@@ -32,17 +32,34 @@ import {
   VIDEO_DAILY_GOAL,
   type XpBreakdown,
 } from '../lib/evolution';
+import { IaReactiveVideoSlot } from './IaReactiveVideoSlot';
 import { PillarVideoBadge } from './PillarVideoBadge';
 
 interface OverviewSectionProps {
   state: EvolutionState;
   xp: XpBreakdown;
   onNavigate: (tab: AppTab) => void;
+  iaLocalVideoUrl: string | null;
+  isRobotSpeaking: boolean;
+  onSaveIaVideoUrl: (url: string) => void;
+  onSelectIaLocalVideo: (file: File) => void;
+  onToggleIaVideoIdleMode: () => void;
+  onTestRobotSpeech: () => void;
 }
 
 const TIER_ORDER: TierId[] = ['bronze', 'prata', 'ouro', 'esmeralda', 'safira', 'diamante'];
 
-export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps) {
+export function OverviewSection({
+  state,
+  xp,
+  onNavigate,
+  iaLocalVideoUrl,
+  isRobotSpeaking,
+  onSaveIaVideoUrl,
+  onSelectIaLocalVideo,
+  onToggleIaVideoIdleMode,
+  onTestRobotSpeech,
+}: OverviewSectionProps) {
   const todayKey = getTodayKey();
   const monthKey = getMonthKey();
   const levelProgress = getLevelForXp(xp.total);
@@ -112,10 +129,10 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
       id: 'mindset',
       code: '02',
       name: 'MINDFULLNESS',
-      summary: 'Meditação diária · 3 sessões × 30 min',
+      summary: 'Meditação diária & livros (30 min)',
       percent: mindsetStats.percent,
-      metric: `${mindsetStats.completedSessions} / 3 sessões`,
-      xpValue: xp.mindset,
+      metric: `${mindsetStats.completedSessions} / 3 sessões · ${state.books?.length ?? 0} livros`,
+      xpValue: xp.mindset + xp.booksMindfulness,
       videoSrc: PILLAR_VIDEOS.mindset,
     },
     {
@@ -175,7 +192,7 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
   const safeTotal = Math.max(1, xp.total);
   const breakdownItems = [
     { label: 'Physical', value: xp.physical + xp.squats, color: '#00FF88' },
-    { label: 'Mindfullness', value: xp.mindset, color: '#34D399' },
+    { label: 'Mindfullness', value: xp.mindset + xp.booksMindfulness, color: '#34D399' },
     { label: 'Hydration', value: xp.hydration, color: '#10B981' },
     { label: 'Money', value: xp.money, color: '#059669' },
     { label: 'Vídeos', value: xp.videos, color: '#FACC15' },
@@ -306,6 +323,18 @@ export function OverviewSection({ state, xp, onNavigate }: OverviewSectionProps)
           </div>
         </div>
       </section>
+
+      {/* Reactive IA Video Slot synchronized with the header robot */}
+      <IaReactiveVideoSlot
+        config={state.iaVideoConfig ?? { videoUrl: '', idleMode: 'pause' }}
+        localObjectUrl={iaLocalVideoUrl}
+        isSpeaking={isRobotSpeaking}
+        soundEnabled={state.soundEnabled}
+        onSaveUrl={onSaveIaVideoUrl}
+        onSelectLocalFile={onSelectIaLocalVideo}
+        onToggleIdleMode={onToggleIaVideoIdleMode}
+        onTestSpeech={onTestRobotSpeech}
+      />
 
       {/* Seven Core Pillars (Interactive Blocks with Video Badges) */}
       <section aria-labelledby="pillars-heading" className="space-y-5">

@@ -1077,3 +1077,312 @@ export function playMetaphysicsMilestoneSound(enabled: boolean): void {
     attack: 0.08,
   });
 }
+
+/* =====================================================================
+   HEADER ROBOT / IA MICRO-BLIP SYNTHESIS
+   ===================================================================== */
+
+export function playRobotBlipSound(
+  enabled: boolean,
+  variant: 'info' | 'celebrate' | 'alert' = 'info'
+): void {
+  const ctx = ensureRunning(enabled);
+  if (!ctx) return;
+  const now = ctx.currentTime;
+
+  if (variant === 'celebrate') {
+    playTone(ctx, {
+      type: 'triangle',
+      startFreq: 660,
+      endFreq: 880,
+      startTime: now,
+      duration: 0.11,
+      volume: 0.045,
+      attack: 0.008,
+    });
+    playTone(ctx, {
+      type: 'sine',
+      startFreq: 990,
+      endFreq: 1320,
+      startTime: now + 0.075,
+      duration: 0.16,
+      volume: 0.04,
+      attack: 0.008,
+    });
+    return;
+  }
+
+  if (variant === 'alert') {
+    playTone(ctx, {
+      type: 'sine',
+      startFreq: 740,
+      endFreq: 590,
+      startTime: now,
+      duration: 0.09,
+      volume: 0.036,
+      attack: 0.006,
+    });
+    playTone(ctx, {
+      type: 'sine',
+      startFreq: 880,
+      endFreq: 920,
+      startTime: now + 0.08,
+      duration: 0.12,
+      volume: 0.036,
+      attack: 0.006,
+    });
+    return;
+  }
+
+  playTone(ctx, {
+    type: 'sine',
+    startFreq: 580,
+    endFreq: 820,
+    startTime: now,
+    duration: 0.085,
+    volume: 0.034,
+    attack: 0.006,
+  });
+  playTone(ctx, {
+    type: 'triangle',
+    startFreq: 1040,
+    startTime: now + 0.055,
+    duration: 0.09,
+    volume: 0.022,
+    attack: 0.006,
+  });
+}
+
+/* =====================================================================
+   BOOK MINDFULNESS (30 MIN) — RHYTHMIC TICK-TOCK & ZEN PULSE ENGINE
+   ===================================================================== */
+
+export type BookMeditationAudioMode = 'rhythmic' | 'zen' | 'alerts';
+
+interface ActiveBookAmbient {
+  masterGain: GainNode;
+  droneOsc: OscillatorNode | null;
+  droneGain: GainNode | null;
+  tickInterval: number | null;
+  stopTimeout: number | null;
+  mode: BookMeditationAudioMode;
+  tickParity: boolean;
+}
+
+let activeBookAmbient: ActiveBookAmbient | null = null;
+
+function clearBookAmbientImmediate(nodes: ActiveBookAmbient): void {
+  if (nodes.tickInterval !== null) {
+    window.clearInterval(nodes.tickInterval);
+    nodes.tickInterval = null;
+  }
+  if (nodes.stopTimeout !== null) {
+    window.clearTimeout(nodes.stopTimeout);
+    nodes.stopTimeout = null;
+  }
+  try {
+    nodes.droneOsc?.stop();
+    nodes.droneOsc?.disconnect();
+    nodes.droneGain?.disconnect();
+    nodes.masterGain.disconnect();
+  } catch {
+    // Already disposed
+  }
+}
+
+function playBookShortTick(ctx: AudioContext, destination: AudioNode, isEven: boolean): void {
+  const now = ctx.currentTime;
+  const freq = isEven ? 1480 : 1120;
+  playNoiseBurst(ctx, {
+    startTime: now,
+    duration: 0.028,
+    filterType: 'bandpass',
+    startFreq: freq,
+    q: 7.5,
+    volume: isEven ? 0.08 : 0.055,
+    destination,
+  });
+  playTone(ctx, {
+    type: 'triangle',
+    startFreq: isEven ? 620 : 495,
+    endFreq: isEven ? 380 : 310,
+    startTime: now,
+    duration: 0.042,
+    volume: isEven ? 0.032 : 0.024,
+    attack: 0.002,
+    destination,
+  });
+}
+
+function playZenPulse(ctx: AudioContext, destination: AudioNode): void {
+  const now = ctx.currentTime;
+  playTone(ctx, {
+    type: 'sine',
+    startFreq: 216,
+    endFreq: 218,
+    startTime: now,
+    duration: 2.1,
+    volume: 0.048,
+    attack: 0.45,
+    destination,
+  });
+  playTone(ctx, {
+    type: 'sine',
+    startFreq: 432,
+    startTime: now + 0.12,
+    duration: 1.9,
+    volume: 0.02,
+    attack: 0.5,
+    destination,
+  });
+}
+
+export function startBookMeditationAudio(
+  mode: BookMeditationAudioMode,
+  volume: number,
+  enabled: boolean
+): void {
+  stopBookMeditationAudio(true);
+  if (!enabled || mode === 'alerts' || volume <= 0.005) return;
+  const ctx = ensureRunning(true);
+  if (!ctx) return;
+
+  const masterGain = ctx.createGain();
+  masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+  masterGain.connect(ctx.destination);
+  const clamped = Math.max(0, Math.min(1, volume));
+  masterGain.gain.linearRampToValueAtTime(clamped * 0.72, ctx.currentTime + 0.45);
+
+  let droneOsc: OscillatorNode | null = null;
+  let droneGain: GainNode | null = null;
+
+  if (mode === 'zen') {
+    droneOsc = ctx.createOscillator();
+    droneOsc.type = 'sine';
+    droneOsc.frequency.setValueAtTime(136.1, ctx.currentTime);
+    droneGain = ctx.createGain();
+    droneGain.gain.setValueAtTime(0.05, ctx.currentTime);
+    droneOsc.connect(droneGain);
+    droneGain.connect(masterGain);
+    droneOsc.start();
+  }
+
+  const nodeRef: ActiveBookAmbient = {
+    masterGain,
+    droneOsc,
+    droneGain,
+    tickInterval: null,
+    stopTimeout: null,
+    mode,
+    tickParity: true,
+  };
+
+  if (mode === 'rhythmic') {
+    playBookShortTick(ctx, masterGain, true);
+    nodeRef.tickInterval = window.setInterval(() => {
+      const c = getAudioContext();
+      if (!c || c.state !== 'running') return;
+      nodeRef.tickParity = !nodeRef.tickParity;
+      playBookShortTick(c, masterGain, nodeRef.tickParity);
+    }, 1000);
+  } else if (mode === 'zen') {
+    playZenPulse(ctx, masterGain);
+    nodeRef.tickInterval = window.setInterval(() => {
+      const c = getAudioContext();
+      if (!c || c.state !== 'running') return;
+      playZenPulse(c, masterGain);
+    }, 4000);
+  }
+
+  activeBookAmbient = nodeRef;
+}
+
+export function updateBookMeditationAudio(
+  mode: BookMeditationAudioMode,
+  volume: number,
+  enabled: boolean,
+  isRunning: boolean
+): void {
+  if (!isRunning || !enabled || mode === 'alerts' || volume <= 0.005) {
+    stopBookMeditationAudio(false);
+    return;
+  }
+  if (!activeBookAmbient || activeBookAmbient.mode !== mode) {
+    startBookMeditationAudio(mode, volume, enabled);
+    return;
+  }
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  const clamped = Math.max(0, Math.min(1, volume));
+  activeBookAmbient.masterGain.gain.cancelScheduledValues(ctx.currentTime);
+  activeBookAmbient.masterGain.gain.linearRampToValueAtTime(clamped * 0.72, ctx.currentTime + 0.16);
+}
+
+export function stopBookMeditationAudio(immediate = false): void {
+  if (!activeBookAmbient) return;
+  const nodes = activeBookAmbient;
+  activeBookAmbient = null;
+  if (nodes.tickInterval !== null) {
+    window.clearInterval(nodes.tickInterval);
+    nodes.tickInterval = null;
+  }
+  if (nodes.stopTimeout !== null) {
+    window.clearTimeout(nodes.stopTimeout);
+    nodes.stopTimeout = null;
+  }
+  const ctx = getAudioContext();
+  if (immediate || !ctx) {
+    clearBookAmbientImmediate(nodes);
+    return;
+  }
+  const now = ctx.currentTime;
+  nodes.masterGain.gain.cancelScheduledValues(now);
+  nodes.masterGain.gain.setValueAtTime(Math.max(0.0001, nodes.masterGain.gain.value), now);
+  nodes.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.45);
+  nodes.stopTimeout = window.setTimeout(() => {
+    clearBookAmbientImmediate(nodes);
+  }, 520);
+}
+
+export function playBookStageTransitionSound(
+  enabled: boolean,
+  stage: 2 | 3 | 'complete'
+): void {
+  const ctx = ensureRunning(enabled);
+  if (!ctx) return;
+  const now = ctx.currentTime;
+
+  if (stage === 2) {
+    // Clear crystalline emerald bell for Etapa 2 (10:00 — Imersão na Temática)
+    playTone(ctx, { type: 'sine', startFreq: 528, startTime: now, duration: 1.4, volume: 0.08, attack: 0.01 });
+    playTone(ctx, { type: 'triangle', startFreq: 792, startTime: now + 0.05, duration: 1.15, volume: 0.045, attack: 0.01 });
+    return;
+  }
+
+  if (stage === 3) {
+    // Double golden harmonic bell for Etapa 3 (20:00 — Integração & Conclusão)
+    [0, 0.22].forEach((offset, i) => {
+      playTone(ctx, {
+        type: 'sine',
+        startFreq: i === 0 ? 587.33 : 880,
+        startTime: now + offset,
+        duration: 1.5,
+        volume: 0.08,
+        attack: 0.01,
+      });
+    });
+    return;
+  }
+
+  // Full 30:00 triumphant chord for Book Mindfulness completion
+  [396, 528, 660, 792, 1056].forEach((freq, idx) => {
+    playTone(ctx, {
+      type: idx === 1 ? 'triangle' : 'sine',
+      startFreq: freq,
+      startTime: now + idx * 0.08,
+      duration: 2.2,
+      volume: 0.068 - idx * 0.008,
+      attack: 0.02,
+    });
+  });
+}

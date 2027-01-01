@@ -7,6 +7,9 @@ export const MINDSET_SESSION_MIN_SECONDS = 30 * 60; // 1800s (30 minutos reais)
 export const MINDSET_XP_PER_SESSION = 30;
 export const MINDSET_DAILY_BONUS_XP = 30;
 
+export const BOOK_MINDFULNESS_MIN_SECONDS = 30 * 60; // 1800s (30 minutos reais)
+export const BOOK_MINDFULNESS_XP = 50; // +50 XP ao concluir meditação de 30 min do livro
+
 export const HYDRATION_DEFAULT_BOTTLE_ML = 1500;
 export const HYDRATION_DEFAULT_BOTTLE_COUNT = 4;
 export const HYDRATION_XP_PER_BOTTLE = 10;
@@ -510,6 +513,70 @@ export interface EvolutionState {
 
   // Pillar 07 — Mind Set (O Caibalion — prática dos 7 princípios 0/8)
   mindSetStudy: MindSetStudyState;
+
+  // Livros & Meditação Mindfulness (30 min vinculados à temática de cada livro)
+  books: BookRecord[];
+  selectedBookId: string | null;
+  bookAudioMode?: 'rhythmic' | 'zen' | 'alerts';
+  bookAudioVolume?: number;
+
+  // Assistente Robô / IA no cabeçalho + Slot de vídeo reativo na aba Geral
+  robotPrefs: RobotPreferences;
+  robotHistory: RobotSpeechEntry[];
+  iaVideoConfig: IaVideoConfig;
+}
+
+export interface BookMindfulnessSessionLog {
+  id: string;
+  completedAt: number;
+  date: string;
+  durationSeconds: number;
+  insightSnapshot: string;
+}
+
+export interface BookRecord {
+  id: string;
+  title: string;
+  author: string;
+  theme: string;
+  notes: string;
+  elapsedSeconds: number;
+  completedCount: number;
+  sessions: BookMindfulnessSessionLog[];
+  createdAt: number;
+}
+
+export type RobotFrequency = 'moderate' | 'low' | 'achievements';
+
+export interface RobotSpeechEntry {
+  id: string;
+  text: string;
+  category: 'greeting' | 'celebration' | 'reminder' | 'book' | 'tip';
+  timestamp: number;
+}
+
+export interface RobotPreferences {
+  voiceEnabled: boolean;
+  frequency: RobotFrequency;
+}
+
+export interface IaVideoConfig {
+  videoUrl: string;
+  idleMode: 'pause' | 'slow_loop';
+}
+
+export function createDefaultRobotPreferences(): RobotPreferences {
+  return {
+    voiceEnabled: false,
+    frequency: 'moderate',
+  };
+}
+
+export function createDefaultIaVideoConfig(): IaVideoConfig {
+  return {
+    videoUrl: '',
+    idleMode: 'pause',
+  };
 }
 
 export interface MindSetStudyState {
@@ -882,11 +949,19 @@ export const DEFAULT_STATE: EvolutionState = {
   squatsHistory: {},
   metaphysics: createDefaultMetaphysicsState(),
   mindSetStudy: createDefaultMindSetStudyState(),
+  books: [],
+  selectedBookId: null,
+  bookAudioMode: 'rhythmic',
+  bookAudioVolume: 0.65,
+  robotPrefs: createDefaultRobotPreferences(),
+  robotHistory: [],
+  iaVideoConfig: createDefaultIaVideoConfig(),
 };
 
 export interface XpBreakdown {
   physical: number;
   mindset: number;
+  booksMindfulness: number;
   mindSetStudy: number;
   hydration: number;
   money: number;
@@ -998,9 +1073,19 @@ export function computeMindSetStudyXp(state: EvolutionState): number {
   return completedPracticesXp + currentSteps * MINDSET_STUDY_STEP_XP + currentBonus;
 }
 
+export function computeBooksMindfulnessXp(state: EvolutionState): number {
+  const list = state.books ?? [];
+  let xp = 0;
+  for (const b of list) {
+    xp += Math.max(0, b.completedCount ?? 0) * BOOK_MINDFULNESS_XP;
+  }
+  return xp;
+}
+
 export function computeXpBreakdown(state: EvolutionState): XpBreakdown {
   const physical = computePhysicalXp(state);
   const mindset = computeMindsetXp(state);
+  const booksMindfulness = computeBooksMindfulnessXp(state);
   const mindSetStudy = computeMindSetStudyXp(state);
   const hydration = computeHydrationXp(state);
   const money = computeMoneyXp(state);
@@ -1010,6 +1095,7 @@ export function computeXpBreakdown(state: EvolutionState): XpBreakdown {
   return {
     physical,
     mindset,
+    booksMindfulness,
     mindSetStudy,
     hydration,
     money,
@@ -1019,6 +1105,7 @@ export function computeXpBreakdown(state: EvolutionState): XpBreakdown {
     total:
       physical +
       mindset +
+      booksMindfulness +
       mindSetStudy +
       hydration +
       money +
@@ -1465,6 +1552,57 @@ function normalizeState(parsed: Partial<EvolutionState>): EvolutionState {
         dailyReflection: typeof raw.dailyReflection === 'string' ? raw.dailyReflection : '',
       };
     })(),
+    books: Array.isArray(parsed.books)
+      ? parsed.books
+          .filter((b): b is BookRecord => Boolean(b && typeof b === 'object' && typeof b.id === 'string' && typeof b.title === 'string'))
+          .map((b) => ({
+            id: b.id,
+            title: b.title,
+            author: typeof b.author === 'string' ? b.author : '',
+            theme: typeof b.theme === 'string' ? b.theme : '',
+            notes: typeof b.notes === 'string' ? b.notes : '',
+            elapsedSeconds:
+              typeof b.elapsedSeconds === 'number' && Number.isFinite(b.elapsedSeconds)
+                ? Math.max(0, Math.floor(b.elapsedSeconds))
+                : 0,
+            completedCount:
+              typeof b.completedCount === 'number' && Number.isFinite(b.completedCount)
+                ? Math.max(0, Math.floor(b.completedCount))
+                : 0,
+            sessions: Array.isArray(b.sessions) ? b.sessions : [],
+            createdAt: typeof b.createdAt === 'number' ? b.createdAt : Date.now(),
+          }))
+      : [],
+    selectedBookId: typeof parsed.selectedBookId === 'string' ? parsed.selectedBookId : null,
+    bookAudioMode:
+      parsed.bookAudioMode === 'rhythmic' ||
+      parsed.bookAudioMode === 'zen' ||
+      parsed.bookAudioMode === 'alerts'
+        ? parsed.bookAudioMode
+        : 'rhythmic',
+    bookAudioVolume:
+      typeof parsed.bookAudioVolume === 'number' && Number.isFinite(parsed.bookAudioVolume)
+        ? Math.max(0, Math.min(1, parsed.bookAudioVolume))
+        : 0.65,
+    robotPrefs: {
+      voiceEnabled: Boolean(parsed.robotPrefs?.voiceEnabled),
+      frequency:
+        parsed.robotPrefs?.frequency === 'moderate' ||
+        parsed.robotPrefs?.frequency === 'low' ||
+        parsed.robotPrefs?.frequency === 'achievements'
+          ? parsed.robotPrefs.frequency
+          : 'moderate',
+    },
+    robotHistory: Array.isArray(parsed.robotHistory) ? parsed.robotHistory.slice(-20) : [],
+    iaVideoConfig: {
+      videoUrl:
+        typeof parsed.iaVideoConfig?.videoUrl === 'string' &&
+        !parsed.iaVideoConfig.videoUrl.startsWith('blob:')
+          ? parsed.iaVideoConfig.videoUrl
+          : '',
+      idleMode:
+        parsed.iaVideoConfig?.idleMode === 'slow_loop' ? 'slow_loop' : 'pause',
+    },
   };
 }
 

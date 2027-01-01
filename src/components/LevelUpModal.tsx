@@ -150,7 +150,8 @@ export function LevelUpModal({
                 Physical: <strong className="text-[#F4F7F4]">{xp.physical + xp.squats}</strong>
               </span>
               <span>
-                Mindfullness: <strong className="text-[#F4F7F4]">{xp.mindset}</strong>
+                Mindfullness:{' '}
+                <strong className="text-[#F4F7F4]">{xp.mindset + xp.booksMindfulness}</strong>
               </span>
               <span>
                 Mind Set: <strong className="text-[#F4F7F4]">{xp.mindSetStudy}</strong>

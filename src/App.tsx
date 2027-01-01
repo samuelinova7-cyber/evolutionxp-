@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ExerciseCard } from './components/ExerciseCard';
+import { HeaderRobotAssistant } from './components/HeaderRobotAssistant';
 import { HydrationSection } from './components/HydrationSection';
 import { IntroVideoModal } from './components/IntroVideoModal';
 import { LevelUpModal } from './components/LevelUpModal';
@@ -34,7 +35,9 @@ import { SplashScreen } from './components/SplashScreen';
 import { SquatsSection } from './components/SquatsSection';
 import { VideosSection } from './components/VideosSection';
 import {
+  type BookMeditationAudioMode,
   type MeditationAudioMode,
+  playBookStageTransitionSound,
   playClickSound,
   playDynamicPopSound,
   playHoverSound,
@@ -45,6 +48,7 @@ import {
   playMetaphysicsMilestoneSound,
   playMissionCompleteSound,
   playPartialGoalSound,
+  playRobotBlipSound,
   playSaveResetSound,
   playSquatBlockCompleteSound,
   playSquatDailyCompleteSound,
@@ -59,11 +63,16 @@ import {
 import {
   applyDailyRollover,
   type AppTab,
+  BOOK_MINDFULNESS_MIN_SECONDS,
+  BOOK_MINDFULNESS_XP,
+  type BookRecord,
   type ClosingEntry,
   computeTotalXp,
   computeXpBreakdown,
+  createDefaultIaVideoConfig,
   createDefaultMetaphysicsState,
   createDefaultMindSetStudyState,
+  createDefaultRobotPreferences,
   createEmptyHydrationDay,
   createEmptyMindsetDay,
   createEmptyMoneyMonth,
@@ -100,6 +109,8 @@ import {
   MONEY_PRESENTATIONS_GOAL,
   type PaymentStatus,
   PILLAR_VIDEOS,
+  type RobotFrequency,
+  type RobotSpeechEntry,
   saveEvolutionState,
   SQUAT_BLOCK_GOAL,
   SQUAT_DAILY_BONUS_XP,
@@ -110,6 +121,16 @@ import {
   VIDEO_DAILY_GOAL,
   type VideoSlotId,
 } from './lib/evolution';
+import {
+  collectPendingReminders,
+  createSpeechEntry,
+  generateGreetingMessage,
+  generateLevelUpMessage,
+  generateMilestoneMessage,
+  generateSmartTip,
+  speakWithBrowserVoice,
+  stopBrowserVoice,
+} from './lib/robotCoachService';
 
 const NAV_ITEMS: { id: AppTab; label: string; shortLabel: string }[] = [
   { id: 'overview', label: 'Visão geral', shortLabel: 'Geral' },
@@ -135,9 +156,17 @@ export default function App() {
   const [toast, setToast] = useState<{ title: string; subtitle: string } | null>(null);
   const [xpPopups, setXpPopups] = useState<{ id: number; amount: number }[]>([]);
   const [countdown, setCountdown] = useState<string>(() => getTimeUntilMidnight());
+  const [robotCurrentMessage, setRobotCurrentMessage] = useState<RobotSpeechEntry | null>(
+    () => state.robotHistory?.[state.robotHistory.length - 1] ?? null
+  );
+  const [robotIsSpeaking, setRobotIsSpeaking] = useState(false);
+  const [iaLocalVideoUrl, setIaLocalVideoUrl] = useState<string | null>(null);
   const toastTimerRef = useRef<number | undefined>(undefined);
   const popupIdRef = useRef<number>(0);
   const lastHoverElRef = useRef<Element | null>(null);
+  const robotStopVoiceRef = useRef<(() => void) | null>(null);
+  const lastReminderAtRef = useRef<number>(Date.now());
+  const greetedRef = useRef<boolean>(false);
 
   const stateRef = useRef<EvolutionState>(state);
   stateRef.current = state;
@@ -187,8 +216,81 @@ export default function App() {
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      robotStopVoiceRef.current?.();
+      stopBrowserVoice();
     };
   }, []);
+
+  // Revoke previous ephemeral local blob URL cleanly when replaced or unmounted
+  useEffect(() => {
+    return () => {
+      if (iaLocalVideoUrl && iaLocalVideoUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(iaLocalVideoUrl);
+      }
+    };
+  }, [iaLocalVideoUrl]);
+
+  const triggerRobotSpeech = useCallback(
+    (entry: RobotSpeechEntry, variant: 'info' | 'celebrate' | 'alert' = 'info') => {
+      const prev = stateRef.current;
+      const prefs = prev.robotPrefs ?? createDefaultRobotPreferences();
+
+      robotStopVoiceRef.current?.();
+      setRobotCurrentMessage(entry);
+
+      const nextHistory = [...(prev.robotHistory ?? []).slice(-19), entry];
+      const nextState: EvolutionState = { ...prev, robotHistory: nextHistory };
+      stateRef.current = nextState;
+      setState(nextState);
+
+      playRobotBlipSound(prev.soundEnabled, variant);
+      robotStopVoiceRef.current = speakWithBrowserVoice(entry.text, {
+        enabled: prev.soundEnabled && prefs.voiceEnabled,
+        onStart: () => setRobotIsSpeaking(true),
+        onEnd: () => setRobotIsSpeaking(false),
+      });
+    },
+    []
+  );
+
+  // Time-of-day greeting right after splash & intro video finish
+  useEffect(() => {
+    if (showSplash || showIntroVideo || greetedRef.current) return;
+    greetedRef.current = true;
+    const timerId = window.setTimeout(() => {
+      const current = stateRef.current;
+      const greeting = generateGreetingMessage({
+        state: current,
+        totalXp: computeTotalXp(current),
+      });
+      triggerRobotSpeech(greeting, 'info');
+    }, 550);
+    return () => window.clearTimeout(timerId);
+  }, [showSplash, showIntroVideo, triggerRobotSpeech]);
+
+  // Cooldown-guarded contextual reminders while user stays in the app
+  useEffect(() => {
+    if (showSplash || showIntroVideo) return;
+    const intervalId = window.setInterval(() => {
+      const current = stateRef.current;
+      const freq = current.robotPrefs?.frequency ?? 'moderate';
+      if (freq === 'achievements') return;
+
+      const cooldownMs = freq === 'low' ? 10 * 60 * 1000 : 4 * 60 * 1000;
+      if (Date.now() - lastReminderAtRef.current < cooldownMs) return;
+
+      const reminders = collectPendingReminders({
+        state: current,
+        totalXp: computeTotalXp(current),
+      });
+      if (reminders.length === 0) return;
+
+      lastReminderAtRef.current = Date.now();
+      const picked = reminders[Math.floor(Math.random() * reminders.length)];
+      triggerRobotSpeech(picked, 'alert');
+    }, 30000);
+    return () => window.clearInterval(intervalId);
+  }, [showSplash, showIntroVideo, triggerRobotSpeech]);
 
   const showToast = useCallback((title: string, subtitle: string) => {
     setToast({ title, subtitle });
@@ -265,11 +367,12 @@ export default function App() {
       if (leveledUp && !options?.suppressLevelModal) {
         playLevelUpSound(prev.soundEnabled);
         setLevelUpModalLevel(nextLevel);
+        triggerRobotSpeech(generateLevelUpMessage(nextLevel.level, nextLevel.title), 'celebrate');
       } else if (options?.toastOnBonus) {
         showToast(options.toastOnBonus.title, options.toastOnBonus.subtitle);
       }
     },
-    [showToast, showXpPopup]
+    [showToast, showXpPopup, triggerRobotSpeech]
   );
 
   const handleNavigate = useCallback((tab: AppTab) => {
@@ -290,7 +393,12 @@ export default function App() {
     unlockAudio();
     const prev = stateRef.current;
     const nextEnabled = !prev.soundEnabled;
-    if (nextEnabled) playClickSound(true);
+    if (nextEnabled) {
+      playClickSound(true);
+    } else {
+      robotStopVoiceRef.current?.();
+      stopBrowserVoice();
+    }
     const nextState: EvolutionState = { ...prev, soundEnabled: nextEnabled };
     stateRef.current = nextState;
     setState(nextState);
@@ -363,15 +471,17 @@ export default function App() {
       playMissionCompleteSound(prev.soundEnabled);
       if (leveledUp) {
         window.setTimeout(() => playLevelUpSound(prev.soundEnabled), 420);
+        triggerRobotSpeech(generateLevelUpMessage(nextLevel.level, nextLevel.title), 'celebrate');
       }
     } else if (leveledUp) {
       playLevelUpSound(prev.soundEnabled);
       setLevelUpModalLevel(nextLevel);
+      triggerRobotSpeech(generateLevelUpMessage(nextLevel.level, nextLevel.title), 'celebrate');
     } else {
       const nextCount = exercise === 'pushups' ? nextPushups : nextPullups;
       playDynamicPopSound(prev.soundEnabled, nextCount / EXERCISE_GOAL);
     }
-  }, [showXpPopup]);
+  }, [showXpPopup, triggerRobotSpeech]);
 
   const handleRemoveRep = useCallback((exercise: ExerciseId) => {
     unlockAudio();
@@ -1299,8 +1409,9 @@ export default function App() {
 
     if (isMilestone) {
       setMetaphysicsMilestone(nextDays);
+      triggerRobotSpeech(generateMilestoneMessage(nextDays), 'celebrate');
     }
-  }, [applyStateUpdate]);
+  }, [applyStateUpdate, triggerRobotSpeech]);
 
   const handleResetMetaphysicsCycle = useCallback(() => {
     unlockAudio();
@@ -1420,6 +1531,280 @@ export default function App() {
     });
   }, []);
 
+  // ---------- LIVROS & MEDITAÇÃO MINDFULNESS (30 MIN) ----------
+  const handleAddBook = useCallback(
+    (payload: { title: string; author: string; theme: string }) => {
+      unlockAudio();
+      playClickSound(stateRef.current.soundEnabled);
+      const newBook: BookRecord = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        title: payload.title.trim(),
+        author: payload.author.trim(),
+        theme: payload.theme.trim(),
+        notes: '',
+        elapsedSeconds: 0,
+        completedCount: 0,
+        sessions: [],
+        createdAt: Date.now(),
+      };
+      setState((prev) => {
+        const nextState: EvolutionState = {
+          ...prev,
+          books: [...(prev.books ?? []), newBook],
+          selectedBookId: newBook.id,
+        };
+        stateRef.current = nextState;
+        return nextState;
+      });
+      showToast('Livro adicionado!', `Âncora temática: ${newBook.theme}`);
+    },
+    [showToast]
+  );
+
+  const handleSelectBook = useCallback((bookId: string) => {
+    playClickSound(stateRef.current.soundEnabled);
+    setState((prev) => {
+      if (prev.selectedBookId === bookId) return prev;
+      const nextState: EvolutionState = { ...prev, selectedBookId: bookId };
+      stateRef.current = nextState;
+      return nextState;
+    });
+  }, []);
+
+  const handleDeleteBook = useCallback(
+    (bookId: string) => {
+      playClickSound(stateRef.current.soundEnabled);
+      setState((prev) => {
+        const remaining = (prev.books ?? []).filter((b) => b.id !== bookId);
+        const nextSelected =
+          prev.selectedBookId === bookId ? (remaining[0]?.id ?? null) : prev.selectedBookId;
+        const nextState: EvolutionState = {
+          ...prev,
+          books: remaining,
+          selectedBookId: nextSelected,
+        };
+        stateRef.current = nextState;
+        return nextState;
+      });
+      showToast('Livro removido', 'Histórico de XP concluído preservado.');
+    },
+    [showToast]
+  );
+
+  const handleUpdateBookNotes = useCallback((bookId: string, notes: string) => {
+    setState((prev) => {
+      const nextBooks = (prev.books ?? []).map((b) =>
+        b.id === bookId ? { ...b, notes } : b
+      );
+      const nextState: EvolutionState = { ...prev, books: nextBooks };
+      stateRef.current = nextState;
+      return nextState;
+    });
+  }, []);
+
+  const handleUpdateBookElapsed = useCallback((bookId: string, elapsedSeconds: number) => {
+    setState((prev) => {
+      const current = (prev.books ?? []).find((b) => b.id === bookId);
+      if (!current || current.elapsedSeconds === elapsedSeconds) return prev;
+      const nextBooks = (prev.books ?? []).map((b) =>
+        b.id === bookId ? { ...b, elapsedSeconds: Math.max(0, elapsedSeconds) } : b
+      );
+      const nextState: EvolutionState = { ...prev, books: nextBooks };
+      stateRef.current = nextState;
+      return nextState;
+    });
+  }, []);
+
+  const handleCompleteBookSession = useCallback(
+    (bookId: string, elapsedSeconds: number) => {
+      unlockAudio();
+      if (elapsedSeconds < BOOK_MINDFULNESS_MIN_SECONDS) return;
+
+      const prev = stateRef.current;
+      const target = (prev.books ?? []).find((b) => b.id === bookId);
+      if (!target) return;
+
+      const logEntry = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        completedAt: Date.now(),
+        date: getTodayKey(),
+        durationSeconds: Math.max(elapsedSeconds, BOOK_MINDFULNESS_MIN_SECONDS),
+        insightSnapshot: target.notes.trim(),
+      };
+
+      applyStateUpdate(
+        (current) => ({
+          ...current,
+          books: (current.books ?? []).map((b) =>
+            b.id === bookId
+              ? {
+                  ...b,
+                  elapsedSeconds: 0,
+                  completedCount: b.completedCount + 1,
+                  sessions: [...(b.sessions ?? []), logEntry],
+                }
+              : b
+          ),
+        }),
+        {
+          playSound: (enabled) => playBookStageTransitionSound(enabled, 'complete'),
+          toastOnBonus: {
+            title: `Contemplação concluída: ${target.title}`,
+            subtitle: `+${BOOK_MINDFULNESS_XP} XP adicionados ao seu nível geral`,
+          },
+        }
+      );
+
+      triggerRobotSpeech(
+        createSpeechEntry(
+          `Sessão de 30 min em “${target.title}” concluída! +${BOOK_MINDFULNESS_XP} XP no bolso.`,
+          'celebration'
+        ),
+        'celebrate'
+      );
+    },
+    [applyStateUpdate, triggerRobotSpeech]
+  );
+
+  const handleResetBookTimer = useCallback((bookId: string) => {
+    playClickSound(stateRef.current.soundEnabled);
+    setState((prev) => {
+      const nextBooks = (prev.books ?? []).map((b) =>
+        b.id === bookId ? { ...b, elapsedSeconds: 0 } : b
+      );
+      const nextState: EvolutionState = { ...prev, books: nextBooks };
+      stateRef.current = nextState;
+      return nextState;
+    });
+  }, []);
+
+  const handleChangeBookAudioMode = useCallback((mode: BookMeditationAudioMode) => {
+    setState((prev) => {
+      const nextState: EvolutionState = { ...prev, bookAudioMode: mode };
+      stateRef.current = nextState;
+      return nextState;
+    });
+  }, []);
+
+  const handleChangeBookAudioVolume = useCallback((volume: number) => {
+    const clamped = Math.max(0, Math.min(1, volume));
+    setState((prev) => {
+      const nextState: EvolutionState = { ...prev, bookAudioVolume: clamped };
+      stateRef.current = nextState;
+      return nextState;
+    });
+  }, []);
+
+  // ---------- ASSISTENTE ROBÔ / IA & SLOT DE VÍDEO REATIVO ----------
+  const handleTriggerRobotTip = useCallback(() => {
+    unlockAudio();
+    const current = stateRef.current;
+    void generateSmartTip({
+      state: current,
+      totalXp: computeTotalXp(current),
+    }).then((tip) => {
+      lastReminderAtRef.current = Date.now();
+      triggerRobotSpeech(tip, 'info');
+    });
+  }, [triggerRobotSpeech]);
+
+  const handleToggleRobotVoice = useCallback(() => {
+    unlockAudio();
+    const prev = stateRef.current;
+    const prevPrefs = prev.robotPrefs ?? createDefaultRobotPreferences();
+    const nextVoice = !prevPrefs.voiceEnabled;
+    if (!nextVoice) {
+      robotStopVoiceRef.current?.();
+      stopBrowserVoice();
+    } else {
+      playClickSound(prev.soundEnabled);
+    }
+    const nextState: EvolutionState = {
+      ...prev,
+      robotPrefs: { ...prevPrefs, voiceEnabled: nextVoice },
+    };
+    stateRef.current = nextState;
+    setState(nextState);
+  }, []);
+
+  const handleChangeRobotFrequency = useCallback((frequency: RobotFrequency) => {
+    playClickSound(stateRef.current.soundEnabled);
+    setState((prev) => {
+      const prevPrefs = prev.robotPrefs ?? createDefaultRobotPreferences();
+      const nextState: EvolutionState = {
+        ...prev,
+        robotPrefs: { ...prevPrefs, frequency },
+      };
+      stateRef.current = nextState;
+      return nextState;
+    });
+  }, []);
+
+  const handleClearRobotHistory = useCallback(() => {
+    playClickSound(stateRef.current.soundEnabled);
+    setRobotCurrentMessage(null);
+    setState((prev) => {
+      const nextState: EvolutionState = { ...prev, robotHistory: [] };
+      stateRef.current = nextState;
+      return nextState;
+    });
+  }, []);
+
+  const handleSaveIaVideoUrl = useCallback(
+    (url: string) => {
+      playClickSound(stateRef.current.soundEnabled);
+      setIaLocalVideoUrl(null);
+      setState((prev) => {
+        const prevCfg = prev.iaVideoConfig ?? createDefaultIaVideoConfig();
+        const nextState: EvolutionState = {
+          ...prev,
+          iaVideoConfig: { ...prevCfg, videoUrl: url.trim() },
+        };
+        stateRef.current = nextState;
+        return nextState;
+      });
+      showToast('Vídeo da IA atualizado', url.trim() ? 'URL salva com sucesso.' : 'Slot limpo.');
+    },
+    [showToast]
+  );
+
+  const handleSelectIaLocalVideo = useCallback(
+    (file: File) => {
+      playClickSound(stateRef.current.soundEnabled);
+      const objectUrl = URL.createObjectURL(file);
+      setIaLocalVideoUrl(objectUrl);
+      showToast('Vídeo local carregado', `${file.name} conectado ao assistente.`);
+    },
+    [showToast]
+  );
+
+  const handleToggleIaVideoIdleMode = useCallback(() => {
+    playClickSound(stateRef.current.soundEnabled);
+    setState((prev) => {
+      const prevCfg = prev.iaVideoConfig ?? createDefaultIaVideoConfig();
+      const nextIdleMode = prevCfg.idleMode === 'slow_loop' ? 'pause' : 'slow_loop';
+      const nextState: EvolutionState = {
+        ...prev,
+        iaVideoConfig: { ...prevCfg, idleMode: nextIdleMode },
+      };
+      stateRef.current = nextState;
+      return nextState;
+    });
+  }, []);
+
+  const handleTestRobotSpeech = useCallback(() => {
+    unlockAudio();
+    const current = stateRef.current;
+    const lvl = getLevelForXp(computeTotalXp(current)).current;
+    triggerRobotSpeech(
+      createSpeechEntry(
+        `Sincronização ativa! Nível ${lvl.level} · ${lvl.title}. Pronto para sua próxima conquista!`,
+        'tip'
+      ),
+      'celebrate'
+    );
+  }, [triggerRobotSpeech]);
+
   // Derived shared XP & physical stats
   const xp = computeXpBreakdown(state);
   const levelProgress = getLevelForXp(xp.total);
@@ -1481,13 +1866,27 @@ export default function App() {
       {/* Top Navigation Bar — Liquid Glass */}
       <header className="glass-nav sticky top-0 z-30 border-b">
         <div className="mx-auto flex h-14 sm:h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <button
-            type="button"
-            onClick={() => handleNavigate('overview')}
-            className="font-display text-lg sm:text-xl font-extrabold tracking-[0.16em] text-[#F4F7F4] whitespace-nowrap shrink-0 hover:text-[#00FF88] transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#00FF88]"
-          >
-            EVOLUTION
-          </button>
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleNavigate('overview')}
+              className="font-display text-lg sm:text-xl font-extrabold tracking-[0.16em] text-[#F4F7F4] whitespace-nowrap shrink-0 hover:text-[#00FF88] transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#00FF88]"
+            >
+              EVOLUTION
+            </button>
+
+            <HeaderRobotAssistant
+              currentMessage={robotCurrentMessage}
+              isSpeaking={robotIsSpeaking}
+              soundEnabled={state.soundEnabled}
+              prefs={state.robotPrefs ?? createDefaultRobotPreferences()}
+              history={state.robotHistory ?? []}
+              onTriggerTip={handleTriggerRobotTip}
+              onToggleVoice={handleToggleRobotVoice}
+              onChangeFrequency={handleChangeRobotFrequency}
+              onClearHistory={handleClearRobotHistory}
+            />
+          </div>
 
           <nav
             aria-label="Navegação principal"
@@ -1551,7 +1950,17 @@ export default function App() {
       {/* Main Content */}
       <main className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 pb-28 md:pb-16">
         {activeTab === 'overview' && (
-          <OverviewSection state={state} xp={xp} onNavigate={handleNavigate} />
+          <OverviewSection
+            state={state}
+            xp={xp}
+            onNavigate={handleNavigate}
+            iaLocalVideoUrl={iaLocalVideoUrl}
+            isRobotSpeaking={robotIsSpeaking}
+            onSaveIaVideoUrl={handleSaveIaVideoUrl}
+            onSelectIaLocalVideo={handleSelectIaLocalVideo}
+            onToggleIaVideoIdleMode={handleToggleIaVideoIdleMode}
+            onTestRobotSpeech={handleTestRobotSpeech}
+          />
         )}
 
         {activeTab === 'physical' && (
@@ -1799,12 +2208,25 @@ export default function App() {
             soundEnabled={state.soundEnabled}
             audioMode={state.meditationAudioMode ?? 'tictac'}
             audioVolume={state.meditationVolume ?? 0.65}
-            totalMindsetXp={xp.mindset}
+            totalMindsetXp={xp.mindset + xp.booksMindfulness}
             onChangeAudioMode={handleChangeMeditationAudioMode}
             onChangeAudioVolume={handleChangeMeditationVolume}
             onUpdateSessionElapsed={handleUpdateSessionElapsed}
             onCompleteSession={handleCompleteSession}
             onResetSessionTimer={handleResetSessionTimer}
+            books={state.books ?? []}
+            selectedBookId={state.selectedBookId ?? null}
+            bookAudioMode={state.bookAudioMode ?? 'rhythmic'}
+            bookAudioVolume={state.bookAudioVolume ?? 0.65}
+            onAddBook={handleAddBook}
+            onSelectBook={handleSelectBook}
+            onDeleteBook={handleDeleteBook}
+            onUpdateBookNotes={handleUpdateBookNotes}
+            onUpdateBookElapsed={handleUpdateBookElapsed}
+            onCompleteBookSession={handleCompleteBookSession}
+            onResetBookTimer={handleResetBookTimer}
+            onChangeBookAudioMode={handleChangeBookAudioMode}
+            onChangeBookAudioVolume={handleChangeBookAudioVolume}
           />
         )}
 
