@@ -81,7 +81,14 @@ export function SplashScreen({ soundEnabled, onComplete }: SplashScreenProps) {
     if (prefersReduced) {
       setProgress(100);
       setPhase('ready');
-      return;
+      const reducedId = window.setTimeout(() => {
+        triggerExit(false);
+      }, 900);
+      timersRef.current.push(reducedId);
+      return () => {
+        timersRef.current.forEach((id) => window.clearTimeout(id));
+        timersRef.current = [];
+      };
     }
 
     const startTime = performance.now();
@@ -426,15 +433,6 @@ export function SplashScreen({ soundEnabled, onComplete }: SplashScreenProps) {
           </div>
         </div>
 
-        {/* Top-left Logo */}
-        <div
-          className={`evo-splash-logo transition-opacity duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            isReady ? 'opacity-90' : 'opacity-55'
-          }`}
-        >
-          Evolution.
-        </div>
-
         {/* Left Headline Block */}
         <div className="evo-splash-headline">
           <p className="mb-3 sm:mb-5 font-mono-num text-[9px] sm:text-[10px] uppercase leading-[1.6] tracking-[0.12em] text-[#34d399]">
@@ -452,23 +450,9 @@ export function SplashScreen({ soundEnabled, onComplete }: SplashScreenProps) {
 
         {/* Right Supporting Tagline */}
         <p className="evo-splash-tagline font-normal">
-          Cinco pilares integrados. Corpo, mente, hidratação, conteúdo e finanças em sintonia
-          total.
+          Sete pilares integrados. Corpo, mente, hidratação, conteúdo, energia e finanças em
+          sintonia total.
         </p>
-
-        {/* Primary Action Pill */}
-        <button
-          type="button"
-          onClick={() => triggerExit(true)}
-          className={`evo-splash-cta evo-splash-pill inline-flex items-center font-mono-num text-[12px] font-semibold leading-[1.5] tracking-[0.03em] cursor-pointer ${
-            isReady || progress > 20 ? 'opacity-100' : 'opacity-85'
-          }`}
-        >
-          <span>Entrar no Evolution</span>
-          <span aria-hidden="true" className="ml-3">
-            →
-          </span>
-        </button>
 
         {/* Bottom Centered Interaction Hint */}
         <p

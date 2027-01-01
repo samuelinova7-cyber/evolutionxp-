@@ -235,18 +235,20 @@ export function MindSetSection({
         </p>
       </section>
 
-      {/* Secondary Mind Set Art Video (clean, zero overlays) */}
+      {/* Secondary Mind Set Art Video (9:16 clean, zero overlays) */}
       <section className="glass-panel-strong rounded-3xl overflow-hidden border border-[#34D399]/35 shadow-[0_0_32px_rgba(0,255,136,0.14)]">
-        <div className="relative w-full aspect-video bg-[#050706]">
-          <video
-            src={PILLAR_VIDEOS.mindSetArt}
-            autoPlay
-            loop
-            muted
-            playsInline
-            aria-label="Arte simbólica hermética animada"
-            className="h-full w-full object-cover"
-          />
+        <div className="flex items-center justify-center bg-[#050706]/60 px-5 pt-6 sm:pt-8 pb-6">
+          <div className="relative w-full max-w-[390px] aspect-[9/16] overflow-hidden rounded-3xl border border-[#34D399]/40 bg-[#050706] shadow-[0_0_36px_rgba(0,255,136,0.2)]">
+            <video
+              src={PILLAR_VIDEOS.mindSetArt}
+              autoPlay
+              loop
+              muted
+              playsInline
+              aria-label="Arte simbólica hermética animada"
+              className="h-full w-full object-cover"
+            />
+          </div>
         </div>
         <div className="p-6 sm:p-8 border-t border-[#34D399]/18 space-y-4">
           <p className="font-mono-num text-xs font-semibold uppercase tracking-[0.16em] text-[#34D399]">
